@@ -35,6 +35,7 @@ Verify:
 8. Orphaned objects, referenced-but-unregistered objects and broken database records are correctly distinguished.
 9. Contact requests reject malformed JSON, oversized bodies, invalid fields, honeypot, missing/invalid/expired Turnstile, repeated email, repeated IP, global limit and rate-limit database failure.
    After migration 010, also sign in as an administrator with two-step sign-in on, and confirm that a session without the code can read nothing.
+   After migration 011, open the Gallery as a visitor and confirm that the photos are shown and that asking the API for filename is refused.
 10. For IP controls, prove the hosted ingress overwrites a forged client cf-connecting-ip header before setting TRUST_CF_CONNECTING_IP=true.
 
 The opt-in suite is in tests/supabase-rls.integration.test.mjs. Install @supabase/supabase-js in the isolated test workspace and set HOPEALIVE_TEST_URL, HOPEALIVE_TEST_ANON_KEY, HOPEALIVE_TEST_ADMIN_EMAIL, HOPEALIVE_TEST_ADMIN_PASSWORD, HOPEALIVE_TEST_NONADMIN_EMAIL, HOPEALIVE_TEST_NONADMIN_PASSWORD, and HOPEALIVE_TEST_CONFIRM_ISOLATED=I_CONFIRM_THIS_IS_NOT_PRODUCTION. It rejects the known production project ref. The test admin-media function must be deployed to the test project. The suite creates temporary probe records only in that confirmed isolated project and attempts cleanup if an unexpected RLS permission is granted.

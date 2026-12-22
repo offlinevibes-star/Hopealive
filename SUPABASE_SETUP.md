@@ -20,6 +20,7 @@ Use Supabase CLI in a trusted workstation or the Supabase SQL Editor, reviewing 
 8. supabase/migrations/008_atomic_media_reference_lock.sql
 9. supabase/migrations/009_internal_media_rpc_and_audit_hardening.sql
 10. supabase/migrations/010_two_step_sign_in_and_settings_audit.sql
+11. supabase/migrations/011_hide_original_file_names.sql (read the paragraph about it below before running it)
 
 Migration 004's administrator auth-event function uses corrected PostgreSQL dollar-quoting in this branch. Migration 005 is additive and:
 - Adds media display-name, alt-text and pending-deletion metadata where absent, and creates media search/pagination indexes.
@@ -38,6 +39,8 @@ Migration 009 removes browser-role EXECUTE grants from the privileged media RPCs
 Migration 006 makes is_hopealive_admin() a SECURITY INVOKER helper backed by an RLS policy that lets an authenticated user read only their own admin allow-list row. It adds explicit deny policies for internal rate-limit/cleanup tables, consolidates post SELECT policies by role, and indexes the audit/cleanup foreign keys.
 
 Migration 010 (run it in the SQL Editor; it stops without changing anything if it cannot do its job) makes the database enforce two-step sign-in for administrators who have switched it on, and records the old and new donation account and contact details in the activity log. It changes no data, can be run more than once, and works with both the previous and the current website code.
+
+Migration 011 stops visitors from reading the original file names of photos and videos, because a file name can contain a child's name. Display names that were only a copy of the file name change to the photo's category; names typed by an administrator stay, and administrators still see and can search the file names. **Wait until the website version from pull request 13 has been live for at least 10 minutes.** Older copies of the page ask for every column and would show no photos. Afterwards, open the Gallery in a private window and check that the photos are there. If they are not, run `grant select on public.media_assets to anon;` to go back. The migration can be run more than once and does not depend on migration 010.
 
 Do not re-run older migrations blindly. Confirm which versions have already been applied and inspect any SQL Editor-only changes before selecting the next migration. Take a backup before DDL changes.
 
