@@ -19,6 +19,7 @@ Use Supabase CLI in a trusted workstation or the Supabase SQL Editor, reviewing 
 7. supabase/migrations/007_atomic_media_cleanup_claim.sql
 8. supabase/migrations/008_atomic_media_reference_lock.sql
 9. supabase/migrations/009_internal_media_rpc_and_audit_hardening.sql
+10. supabase/migrations/010_two_step_sign_in_and_settings_audit.sql
 
 Migration 004's administrator auth-event function uses corrected PostgreSQL dollar-quoting in this branch. Migration 005 is additive and:
 - Adds media display-name, alt-text and pending-deletion metadata where absent, and creates media search/pagination indexes.
@@ -36,6 +37,8 @@ Migration 009 removes browser-role EXECUTE grants from the privileged media RPCs
 
 Migration 006 makes is_hopealive_admin() a SECURITY INVOKER helper backed by an RLS policy that lets an authenticated user read only their own admin allow-list row. It adds explicit deny policies for internal rate-limit/cleanup tables, consolidates post SELECT policies by role, and indexes the audit/cleanup foreign keys.
 
+Migration 010 (run it in the SQL Editor; it stops without changing anything if it cannot do its job) makes the database enforce two-step sign-in for administrators who have switched it on, and records the old and new donation account and contact details in the activity log. It changes no data, can be run more than once, and works with both the previous and the current website code.
+
 Do not re-run older migrations blindly. Confirm which versions have already been applied and inspect any SQL Editor-only changes before selecting the next migration. Take a backup before DDL changes.
 
 ## Administrator access
@@ -47,11 +50,15 @@ Do not re-run older migrations blindly. Confirm which versions have already been
 5. Restrict Auth redirect URLs to the production site, including https://offlinevibes-star.github.io/Hopealive/**.
 6. Test an allow-listed admin, a signed-in non-admin and an anonymous visitor in the isolated environment.
 
+Each administrator should then open Admin → Sign-in security and switch on two-step sign-in. Anyone who gets a new phone can add the account to it with the setup key they wrote down.
+
+If someone has lost both the phone and the setup key, first confirm who is asking. Then, in the Supabase Dashboard under Authentication → Users, open that person and remove their MFA factors. If the dashboard does not offer this, delete the user there, invite them again and add their new UUID to public.admin_users.
+
 The allow-list has RLS enabled. An authenticated user can read only their own membership row; the function is_hopealive_admin() uses invoker rights and returns only whether the current signed-in user is allow-listed. Do not grant browser roles insert, update or delete access to the allow-list.
 
 ## Deploy Edge Functions
 
-After migrations 001–009 are applied in the target environment:
+After migrations 001–010 are applied in the target environment:
 
 ~~~sh
 supabase functions deploy contact-submit --no-verify-jwt
@@ -73,9 +80,20 @@ supabase secrets set TURNSTILE_SECRET_KEY=YOUR_TURNSTILE_SECRET
 supabase secrets set TURNSTILE_ALLOWED_HOSTNAMES=offlinevibes-star.github.io
 ~~~
 
-The public Turnstile site key belongs in the public site_settings.settings.turnstileSiteKey field; the secret key must remain a function secret. Production fails closed when the Turnstile secret is absent. Only an isolated local test may set APP_ENV=development to bypass Turnstile.
+Enter the public Turnstile site key under Admin → Settings → “Contact form ‘are you human’ key”; visitors cannot send messages without it. The secret key must remain a function secret. Production fails closed when the Turnstile secret is absent. Only an isolated local test may set APP_ENV=development to bypass Turnstile.
 
-The contact function enforces a fixed 15-minute global cap (300 requests) before CAPTCHA verification, then applies a per-normalized-email cap (5) and an optional per-IP cap (5) only after Turnstile succeeds. This ordering prevents invalid CAPTCHA attempts from consuming a victim's email quota. Identifiers are salted SHA-256 hashes; raw sender emails and IP addresses are not stored in the rate-limit table. Limiter database failures fail closed.
+The contact function verifies Turnstile first. Only verified messages count towards the 15-minute limits: 300 overall, 5 per normalized email and, optionally, 5 per IP. This ordering means junk requests can use up neither the shared limit nor a victim's email quota. Identifiers are salted SHA-256 hashes; raw sender emails and IP addresses are not stored in the rate-limit table. Limiter database failures fail closed.
+
+### Email alerts for new messages (optional)
+
+Without this, someone has to sign in to notice a new message. The alert says only that a message has arrived; it never contains the message or the sender's details, and at most 5 are sent in 15 minutes. It uses resend.com, whose test sender can only write to the address the Resend account was opened with, so open the account with the address that should receive the alerts:
+
+~~~sh
+supabase secrets set RESEND_API_KEY=YOUR_RESEND_API_KEY
+supabase secrets set CONTACT_ALERT_EMAIL=THE_ADDRESS_THAT_RECEIVES_ALERTS
+~~~
+
+To alert any other address, verify a domain with Resend and also set CONTACT_ALERT_FROM, for example "HopeAlive website <alerts@your-domain>".
 
 ### Trusted IP rate limiting
 

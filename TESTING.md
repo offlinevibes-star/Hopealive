@@ -1,15 +1,24 @@
 # Testing
 
-## Local static and unit checks
+## Automated tests
 
-Use Node.js 22:
+Use Node.js 22.18 or newer and Google Chrome:
 
 ~~~sh
-node --check site.js
-node --test tests/*.test.mjs
+npm ci
+npm test
 ~~~
 
-The suite parses the public site, admin inline scripts and media manager; checks security-sensitive wiring, direct Storage-delete restrictions and advisory-lock SQL wiring; and exercises pure contact input normalization/IP validation. The RLS and browser suites are opt-in and will be skipped unless their test-only credentials, safety confirmation and optional dependencies are present. It does not prove Supabase RLS, Storage permissions, Turnstile, Edge Function ingress headers, real media operations, or browser workflows.
+Nothing in this suite contacts the live website or the live Supabase project.
+
+- **contact-form.browser.test.mjs** and **admin-page.browser.test.mjs** open the real pages in Chrome, with a small in-memory stand-in for Supabase (tests/helpers/fake-supabase.mjs). They cover the contact form, uploads and removal of location data, posts, settings, the first-time import, unsaved work and two-step sign-in.
+- **contact-function.test.mjs** runs the real contact-submit function with stand-ins for Supabase, Cloudflare and the email service.
+- **database.test.mjs** applies every migration to a throwaway Postgres (PGlite) and checks who can read and change what.
+- **security-smoke**, **admin-settings-ui** and **responsive-layout** only check that certain text is present in the code. Prefer the kinds above for anything new: a test should fail when the feature is broken.
+
+Set HOPEALIVE_SITE_ROOT to run the browser tests against another copy of the site. Locally, the browser and database tests are skipped if npm ci has not been run; in CI they must run.
+
+The stand-ins follow the documented behaviour of Supabase, but they are not Supabase. The suite does not prove real Storage permissions, Turnstile, Edge Function ingress headers or real media operations.
 
 ## Isolated Supabase integration checks still required
 
@@ -25,6 +34,7 @@ Verify:
 7. Media in use by a published or draft post or public setting cannot be deleted or moved between buckets. Exercise a concurrent post/site-setting reference write against delete and visibility requests in separate transactions.
 8. Orphaned objects, referenced-but-unregistered objects and broken database records are correctly distinguished.
 9. Contact requests reject malformed JSON, oversized bodies, invalid fields, honeypot, missing/invalid/expired Turnstile, repeated email, repeated IP, global limit and rate-limit database failure.
+   After migration 010, also sign in as an administrator with two-step sign-in on, and confirm that a session without the code can read nothing.
 10. For IP controls, prove the hosted ingress overwrites a forged client cf-connecting-ip header before setting TRUST_CF_CONNECTING_IP=true.
 
 The opt-in suite is in tests/supabase-rls.integration.test.mjs. Install @supabase/supabase-js in the isolated test workspace and set HOPEALIVE_TEST_URL, HOPEALIVE_TEST_ANON_KEY, HOPEALIVE_TEST_ADMIN_EMAIL, HOPEALIVE_TEST_ADMIN_PASSWORD, HOPEALIVE_TEST_NONADMIN_EMAIL, HOPEALIVE_TEST_NONADMIN_PASSWORD, and HOPEALIVE_TEST_CONFIRM_ISOLATED=I_CONFIRM_THIS_IS_NOT_PRODUCTION. It rejects the known production project ref. The test admin-media function must be deployed to the test project. The suite creates temporary probe records only in that confirmed isolated project and attempts cleanup if an unexpected RLS permission is granted.
@@ -48,4 +58,4 @@ The opt-in Playwright smoke test is in tests/admin.browser.test.mjs. Install Pla
 
 ## CI
 
-GitHub Actions runs syntax and Node smoke/unit tests on pull requests and pushes to main. Workflow action references are pinned to immutable commit SHAs, checkout credentials are not persisted, permissions are read-only and Dependabot checks GitHub Actions updates weekly. These are supply-chain hardening measures, not a substitute for integration/E2E tests.
+GitHub Actions runs the automated tests above on pull requests and pushes to main. Workflow action references are pinned to immutable commit SHAs, checkout credentials are not persisted, permissions are read-only and Dependabot checks GitHub Actions updates weekly. These are supply-chain hardening measures, not a substitute for integration/E2E tests.
