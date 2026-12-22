@@ -284,7 +284,7 @@ Deno.serve(async (req: Request) => {
     const { data: blob, error: downloadError } = await admin.storage.from(sourceBucket).download(asset.storage_path);
     if (downloadError || !blob) return json({ ok: false, message: "Could not read the source Storage object: " + safeError(downloadError) });
     const { error: uploadError } = await admin.storage.from(targetBucket).upload(asset.storage_path, blob, {
-      contentType: asset.mime_type, cacheControl: "31536000", upsert: false,
+      contentType: asset.mime_type, cacheControl: "3600", upsert: false,
     });
     if (uploadError) return json({ ok: false, message: "Could not copy the Storage object: " + safeError(uploadError) });
 

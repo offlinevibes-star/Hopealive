@@ -343,6 +343,19 @@ async function hopeLoadMediaPage() {
     say("Media library: " + (error.message || String(error)));
   }
 }
+async function hopeUploadToLibrary(file, category, caption, published) {
+  const asset = await uploadToStorage(file, category, published ? MEDIA_BUCKET : PRIVATE_MEDIA_BUCKET);
+  const { error } = await db.from("media_assets").insert({
+    // Visitors see the display name, and a file name can hold a child's name, so it starts as the category.
+    filename: asset.filename, display_name: category, alt_text: "",
+    storage_path: asset.path, storage_bucket: asset.bucket, public_url: asset.url,
+    caption, category, media_type: asset.type, mime_type: asset.mime_type,
+    size_bytes: asset.size_bytes, is_published: published,
+  });
+  if (!error) return;
+  const left = await removeStoredFiles([asset]);
+  throw new Error(error.message + (left.length ? "; its stored copy could not be removed, press “Check storage”" : ""));
+}
 async function loadMedia() {
   const panel = $("#media");
   panel.classList.add("hm-panel");
@@ -354,12 +367,12 @@ async function loadMedia() {
       '<div class="hm-stats"><div class="hm-stat"><span>Files in library</span><strong id="media-stat-total">—</strong></div>' +
         '<div class="hm-stat"><span>Images on this page</span><strong id="media-stat-images">—</strong></div>' +
         '<div class="hm-stat"><span>Videos on this page</span><strong id="media-stat-videos">—</strong></div></div>' +
-      '<section class="hm-upload"><div class="hm-section-title"><div><h3>Add new media</h3><p>Upload photos or videos, individually or in a ZIP archive.</p></div></div>' +
+      '<section class="hm-upload"><div class="hm-section-title"><div><h3>Add new media</h3><p>Upload photos or videos, individually or in a ZIP archive. Location data is removed and photos are made smaller before upload. Visitors never see file names; give each photo a display name below.</p></div></div>' +
         '<form id="mediaform"><div class="hm-upload-grid">' +
           '<label class="hm-dropzone" id="media-dropzone"><strong>Select or drop photos, videos or ZIP files</strong><small>JPEG, PNG, WebP, GIF, MP4, WebM and MOV · max 50 MB per file</small><input id="media-files" name="files" type="file" accept=".zip,application/zip,image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple required hidden><span class="hm-file-name" id="media-selection">No files selected</span></label>' +
           '<label class="hm-form-field">Category<select name="category">' + categoryOptions("auto", true) + '</select></label>' +
           '<label class="hm-form-field">Gallery caption<input name="caption" maxlength="1000" placeholder="Optional description"></label>' +
-        '</div><div class="hm-upload-footer"><label class="hm-check"><input type="checkbox" name="published" checked> Publish to public Gallery</label>' +
+        '</div><div class="hm-upload-footer"><label class="hm-check"><input type="checkbox" name="published"> Publish to the public Gallery now. Tick only if everyone shown, or a child\'s parent or guardian, has agreed.</label>' +
           '<button type="submit" class="hm-btn hm-btn-primary" id="media-upload-btn">Upload files</button></div>' +
           '<p class="hm-progress" id="media-progress" role="status" aria-live="polite"></p></form></section>' +
       '<section class="hm-library"><div class="hm-section-title"><div><h3>Uploaded media</h3><p>Search, filter and update the details shown to visitors.</p></div><span id="media-count" class="hm-page-info">Loading…</span></div>' +
@@ -374,7 +387,12 @@ async function loadMedia() {
   const fileInput = $("#media-files");
   const dropzone = $("#media-dropzone");
   const selection = $("#media-selection");
+  // The files of this selection that are still to be uploaded. Finished ones are taken out,
+  // so pressing Upload again after a failure sends only what is left and never makes duplicates.
+  let queue = null;
   const showSelection = () => {
+    queue = null;
+    $("#media-upload-btn").textContent = "Upload files";
     const files = Array.from(fileInput.files || []);
     selection.textContent = files.length
       ? files.length + " file(s) · " + (files.reduce((sum, file) => sum + file.size, 0) / 1024 / 1024).toFixed(1) + " MB"
@@ -402,38 +420,36 @@ async function loadMedia() {
     const button = $("#media-upload-btn");
     if (!selected.length) { progress.textContent = "Choose at least one file."; return; }
     button.disabled = true;
+    const failures = [];
     try {
-      const files = await expandMediaSelection(selected);
-      if (!files.length) throw new Error("No supported photos or videos were found.");
+      if (!queue) {
+        const files = await expandMediaSelection(selected);
+        if (!files.length) throw new Error("No supported photos or videos were found.");
+        queue = files;
+      }
+      const total = queue.length;
       let complete = 0;
-      progress.textContent = "Uploading 0 of " + files.length + "…";
-      for (const file of files) {
-        let asset = null;
+      for (const file of [...queue]) {
+        progress.textContent = "Uploading " + (complete + failures.length + 1) + " of " + total + " · " + file.name;
         try {
-          const chosen = category === "auto" ? guessCategory(file.name) : category;
-          asset = await uploadToStorage(file, chosen, published ? MEDIA_BUCKET : PRIVATE_MEDIA_BUCKET);
-          const { error } = await db.from("media_assets").insert({
-            filename: asset.filename, display_name: asset.filename, alt_text: "",
-            storage_path: asset.path, storage_bucket: asset.bucket, public_url: asset.url,
-            caption, category: chosen, media_type: asset.type, mime_type: asset.mime_type,
-            size_bytes: asset.size_bytes, is_published: published,
-          });
-          if (error) throw error;
+          await hopeUploadToLibrary(file, category === "auto" ? guessCategory(file.name) : category, caption, published);
+          queue.splice(queue.indexOf(file), 1);
           complete++;
-          progress.textContent = "Uploaded " + complete + " of " + files.length + " · " + file.name;
         } catch (error) {
-          if (asset) {
-            try { await hopeCleanupDetachedObject(asset.bucket, asset.path); }
-            catch (cleanupError) { progress.textContent += " Cleanup is pending: " + cleanupError.message; }
-          }
-          throw error;
+          failures.push(file.name + " (" + (error.message || String(error)) + ")");
         }
       }
-      say("Uploaded " + complete + " file(s).");
+      await hopeLoadMediaPage();
+      if (failures.length) {
+        button.textContent = "Try " + failures.length + (failures.length === 1 ? " file" : " files") + " again";
+        progress.textContent = "Uploaded " + complete + " of " + total + ". Not uploaded: " + failures.join("; ") + ". Press the button to try only these again.";
+        say(complete + " uploaded, " + failures.length + " not uploaded.");
+        return;
+      }
       fileInput.value = "";
       showSelection();
       progress.textContent = "Upload complete.";
-      await hopeLoadMediaPage();
+      say("Uploaded " + complete + " file(s).");
     } catch (error) {
       progress.textContent = "Upload stopped: " + (error.message || String(error));
       say("Upload error: " + (error.message || String(error)));
