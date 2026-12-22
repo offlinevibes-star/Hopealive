@@ -5,7 +5,6 @@ import vm from "node:vm";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const site = read("../site.js");
-const client = read("../supabase-client.js");
 const admin = read("../admin.html");
 const galleryPage = read("../gallery.html");
 const styles = read("../style.css");
@@ -107,8 +106,8 @@ test("media display names and alt text are editable without changing Storage pat
   assert.match(adminMedia, /display_name:/);
   assert.match(adminMedia, /alt_text:/);
   assert.match(adminMedia, /Renaming a display name never changes its original file or web address/);
-  assert.match(site, /cap:m\.display_name\|\|m\.filename/);
-  assert.match(site, /alt:m\.alt_text\|\|m\.display_name/);
+  assert.match(site, /cap:caption\(m\.display_name\)/);
+  assert.match(site, /alt:m\.alt_text\|\|/);
 });
 
 test("contact endpoint enforces streamed byte limits and production Turnstile", () => {
@@ -182,7 +181,7 @@ test("destructive media operations are admin-gated and retryable", () => {
 
 test("contact validation and layered limits use hashed global, email and optional IP keys", () => {
   assert.match(edge, /consume_contact_rate_limit_v2/);
-  assert.ok(edge.indexOf("globalHash, 300") < edge.indexOf("if (turnstileSecret)"));
+  assert.ok(edge.indexOf("if (turnstileSecret)") < edge.indexOf("consumeLimit(service, globalHash, 300)"), "the human check comes before the shared limit");
   assert.ok(edge.indexOf("if (turnstileSecret)") < edge.indexOf("consumeLimit(service, emailHash, 5)"));
   assert.ok(edge.indexOf("if (turnstileSecret)") < edge.indexOf('suspicious("email_limit", req)'));
   assert.match(edge, /global:contact:/);
@@ -195,7 +194,7 @@ test("contact validation and layered limits use hashed global, email and optiona
 });
 
 test("admin logout does not await audit logging before clearing local session", () => {
-  const logout = admin.match(/\$\('#logout'\)\.onclick=async\(\)=>\{[\s\S]*?\};show\('messages'\)/)?.[0] || "";
+  const logout = admin.match(/\$\('#logout'\)\.onclick=async\(\)=>\{[\s\S]*?location\.reload\(\)\}/)?.[0] || "";
   assert.ok(logout.includes("db.auth.signOut({scope:'local'})"));
   assert.ok(logout.includes("await Promise.race([auditPromise"));
   assert.ok(logout.indexOf("db.auth.signOut({scope:'local'})") < logout.indexOf("await Promise.race([auditPromise"));
@@ -208,10 +207,18 @@ test("admin auth-event migration uses valid dollar quoting", () => {
   assert.match(body, /as \$\$[\s\S]*?end;\s*\$\$;/);
 });
 
-test("Supabase browser and Edge SDK dependencies are pinned to exact versions", () => {
-  assert.ok(admin.includes("@supabase/supabase-js@2.119.2"));
-  assert.ok(client.includes("@supabase/supabase-js@2.119.2"));
-  assert.ok(edge.includes("@supabase/supabase-js@2.119.2"));
+test("every page and function loads the exact library versions the tests run against", () => {
+  const { devDependencies } = JSON.parse(read("../package.json"));
+  const files = ["admin.html", "forgot-password.html", "reset-password.html", "supabase-migrate.html", "supabase-client.js", "site.js",
+    "supabase/functions/contact-submit/index.ts", "supabase/functions/admin-media/index.ts"];
+  let found = 0;
+  for (const file of files) {
+    for (const [, name, version] of read("../" + file).matchAll(/(?:cdn\.jsdelivr\.net\/npm|esm\.sh)\/((?:@[\w-]+\/)?[\w-]+)@([\w.-]*)/g)) {
+      assert.equal(version, devDependencies[name], file + " loads " + name);
+      found++;
+    }
+  }
+  assert.equal(found, 9);
 });
 
 test("media cleanup jobs use atomic service-role-only claims", () => {
