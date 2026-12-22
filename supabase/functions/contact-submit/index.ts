@@ -54,6 +54,28 @@ async function consumeLimit(admin: ReturnType<typeof createClient>, keyHash: str
   return { allowed: data === true, failed: false };
 }
 
+// Optional email to the team when a message arrives. It is off until both secrets are set.
+// It never contains the message or anything about the sender: those stay in the admin page.
+async function sendNewMessageAlert(service: ReturnType<typeof createClient>, salt: string) {
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const recipient = Deno.env.get("CONTACT_ALERT_EMAIL");
+  if (!apiKey || !recipient) return;
+  const slot = await consumeLimit(service, await sha256("alert:contact:" + salt), 5);
+  if (!slot.allowed) return; // at most 5 alerts in 15 minutes
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: Deno.env.get("CONTACT_ALERT_FROM") || "HopeAlive website <onboarding@resend.dev>",
+      to: [recipient],
+      subject: "New message on the HopeAlive website",
+      text: "Someone has sent a message through the contact form. Open the admin page and look under Messages to read it.",
+    }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) console.error("The email service refused the new-message alert.", { status: response.status });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -122,19 +144,8 @@ Deno.serve(async (req: Request) => {
   const globalHash = await sha256("global:contact:" + salt);
   const emailHash = await sha256("email:" + normalized.email + ":" + salt);
 
-  // The global cap protects verification/persistence services from bulk abuse.
-  // Per-email/IP quotas are consumed only after a successful challenge so a caller
-  // cannot lock another sender out by submitting invalid or missing CAPTCHA tokens.
-  const globalResult = await consumeLimit(service, globalHash, 300);
-  if (globalResult.failed) {
-    console.error("Contact rate limiter unavailable.");
-    return json({ error: "Message service is temporarily unavailable." }, 503);
-  }
-  if (!globalResult.allowed) {
-    suspicious("global_limit", req);
-    return json({ error: "Too many messages. Please try again later." }, 429);
-  }
-
+  // The human check comes before every allowance. Requests that fail it stop here, so
+  // junk cannot use up the shared cap and lock genuine visitors out of the form.
   if (turnstileSecret) {
     const token = typeof body.turnstile_token === "string" ? body.turnstile_token : "";
     if (!token || token.length > 2048) {
@@ -165,6 +176,16 @@ Deno.serve(async (req: Request) => {
       console.error("Turnstile verification request failed.");
       return json({ error: "Verification service is unavailable." }, 503);
     }
+  }
+
+  const globalResult = await consumeLimit(service, globalHash, 300);
+  if (globalResult.failed) {
+    console.error("Contact rate limiter unavailable.");
+    return json({ error: "Message service is temporarily unavailable." }, 503);
+  }
+  if (!globalResult.allowed) {
+    suspicious("global_limit", req);
+    return json({ error: "Too many messages. Please try again later." }, 429);
   }
 
   const emailResult = await consumeLimit(service, emailHash, 5);
@@ -199,5 +220,11 @@ Deno.serve(async (req: Request) => {
     console.error("Contact message insert failed.");
     return json({ error: "Your message could not be saved. Please try again later." }, 500);
   }
+
+  // The message is safely stored, so a problem with the alert must not look like a failed message.
+  const alert = sendNewMessageAlert(service, salt)
+    .catch(() => console.error("The new-message alert could not be sent."));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(alert);
+  else await alert;
   return json({ ok: true });
 });

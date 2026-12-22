@@ -1,10 +1,24 @@
 # Media management
 
+## What happens to a file before it is uploaded
+
+The admin page prepares every file in the browser (media-prepare.js), for the media library and for post attachments:
+- **JPEG, PNG and WebP photos** are redrawn at no more than 1600 pixels on the longest side. This removes everything the camera saved inside the file, including the GPS position, and makes galleries light on mobile data.
+- **MP4 and MOV videos** keep their picture and sound exactly; the parts of the file that hold location and other details are blanked.
+- **GIF and WebM** files are uploaded as they are.
+- A file that cannot be cleaned is refused, never uploaded as it was.
+
+Action cameras and drones can record a GPS track as part of the video itself. Do not publish their original files.
+
+**Files uploaded before this was added are not changed.** Delete and upload again any earlier photo or video that may show where children or other vulnerable people live, learn or shelter.
+
+New uploads are private unless “Publish to the public Gallery now” is ticked. Their display name starts as the category, because visitors see display names and a file name can contain a child's name. The public site never shows a display name that is still a file name.
+
 ## Editing media names and descriptions
 
 In **Admin → Media library**, each image and video exposes:
 - **Display name**: editable, required, max 180 characters; shown as the human-readable title in the media library and public Gallery.
-- **Original filename**: the upload filename, retained as immutable source metadata.
+- **Original filename**: the upload filename, retained as immutable source metadata. It is not shown on the website, but it can still be read through the public API for published media, so avoid names of people in file names.
 - **Alt text**: editable, max 500 characters; used as the public image's alternative text.
 - **Caption**: editable, max 1,000 characters.
 - **Storage path**: the immutable object path used by existing URLs and playback.
@@ -24,6 +38,7 @@ The query uses the media_assets metadata table. Missing private objects, inacces
 - Unpublished assets live in the private hopealive-private-media bucket and are previewed with short-lived signed URLs.
 - Visibility moves are handled by the authenticated admin-media Edge Function. The target object is copied first; only then is the metadata switched. The old object is recorded in the cleanup queue and removed after the metadata update.
 - Visibility changes are blocked when a post (published or draft) or public site setting refers to the asset path/URL. Update those content references first.
+- When a post is published or returned to draft, its attachments are copied under a new path and the old copies are removed. If saving fails, the new copies are removed again and nothing stays public.
 - The metadata switch and cleanup queue insertion are committed together in Postgres. The Edge Function carries the verified administrator UUID through service-role RPCs so cleanup/audit rows retain an operator identity. Content writes take a shared transaction-scoped advisory lock; delete, orphan-cleanup and visibility RPCs take the matching exclusive lock before checking references and committing their state. This closes the race where a post could otherwise attach an object while a deletion request was being enqueued. The cleanup queue also blocks references until an object cleanup job completes. Storage copying/deletion remains a separate Storage API operation; the durable queue makes incomplete steps observable and retryable.
 
 ## Safe deletion
@@ -45,7 +60,7 @@ The reference scan searches the full serialized post rows (including the JSON at
 
 ## Operational requirements
 
-1. Apply migrations 001–009 in order in a reviewed maintenance window.
+1. Apply migrations 001–010 in order in a reviewed maintenance window.
 2. Deploy admin-media with JWT verification enabled (the function independently checks the signed-in user's identity and admin allow-list membership before using the service role).
 3. Confirm the function's Supabase environment has its standard URL, anon key and service-role key configured. Never expose the service-role key in browser code. Privileged media RPCs are executable only by service_role; the Edge Function passes the UUID of the admin it has just verified.
 4. Exercise upload, metadata edits, visibility moves, delete-in-use rejection, transient Storage failure and cleanup retry in an isolated Supabase project before production rollout.

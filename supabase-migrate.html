@@ -1,5 +1,38 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>HopeAlive data migration</title><link rel="stylesheet" href="style.css"></head><body><main style="max-width:760px;margin:40px auto;padding:20px"><h1>HopeAlive data migration</h1><p>Sign in to the admin dashboard first, then use this one-time tool to copy existing posts, settings and donation records into Supabase.</p><button id="go" class="btn">Import existing website data</button><p id="status" role="status"></p><p><a href="admin.html">Admin dashboard</a></p></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>HopeAlive first-time import</title><link rel="stylesheet" href="style.css"></head><body><main style="max-width:760px;margin:40px auto;padding:20px"><h1>First-time content import</h1><p>For a new, empty database. It copies the starter posts and settings stored with the website's code into Supabase.</p><p style="margin-top:12px"><b>It never replaces anything.</b> Posts and settings you have already saved are left exactly as they are.</p><p style="margin:24px 0"><button id="go" class="btn">Add missing starter content</button></p><p id="status" role="status"></p><p><a href="admin.html">Admin dashboard</a></p></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script><script>
 const db=supabase.createClient('https://thnrxtxhkmfqnoooqcwc.supabase.co','sb_publishable_9Rdbl86dfIb00Z32M5VOEQ_gjqRODYk'),status=t=>document.querySelector('#status').textContent=t;
 async function get(p){const r=await fetch(p+'?v='+Date.now());if(!r.ok)throw Error('Could not read '+p);return r.json()}
-document.querySelector('#go').onclick=async()=>{try{status('Checking admin access…');const {data:{user}}=await db.auth.getUser();if(!user)throw Error('Please sign in at admin.html first.');const {data:ok,error}=await db.rpc('is_hopealive_admin');if(error)throw error;if(!ok)throw Error('Your account is not authorised.');status('Importing existing content…');const [ps,st,ds]=await Promise.all([get('data/posts.json'),get('data/settings.json'),get('data/donations.json').catch(()=>[])]);const rows=ps.map(p=>({slug:p.slug,title:p.title,excerpt:p.excerpt||'',body_html:p.body||'',category:p.cat||p.tag||'News',tags:p.tags||[],author:p.author||'HopeAlive Foundation',featured_image:p.img||'',published_at:p.date||null,is_draft:!!p.draft}));if(rows.length){const {error}=await db.from('posts').upsert(rows,{onConflict:'slug'});if(error)throw error}const {error:se}=await db.from('site_settings').upsert({id:1,settings:st},{onConflict:'id'});if(se)throw se;const valid=[];for(let i=0;i<ds.length;i++){const d=ds[i];if(!(Number(d.amount)>0&&d.date))continue;const raw=JSON.stringify({index:i,donor:d.donor||'',amount:Number(d.amount),date:d.date,method:d.method||'',note:d.note||''});const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));const source_key='legacy-json:'+Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');valid.push({source_key,donor:d.donor||'',amount:Number(d.amount),donation_date:d.date,method:d.method||'',note:d.note||''})}if(valid.length){const {error}=await db.from('donations').upsert(valid,{onConflict:'source_key'});if(error)throw error}status('Imported or updated '+rows.length+' posts, site settings and '+valid.length+' legacy donation rows. Re-running this import will update the same legacy donation rows rather than duplicate them.')}catch(e){status('Import failed: '+e.message)}};
+const check=result=>{if(result.error)throw result.error;return result.data};
+async function donationRows(){
+const ds=await get('data/donations.json').catch(()=>[]),valid=[];
+for(let i=0;i<ds.length;i++){
+const d=ds[i];if(!(Number(d.amount)>0&&d.date))continue;
+const raw=JSON.stringify({index:i,donor:d.donor||'',amount:Number(d.amount),date:d.date,method:d.method||'',note:d.note||''});
+const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+const source_key='legacy-json:'+Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
+valid.push({source_key,donor:d.donor||'',amount:Number(d.amount),donation_date:d.date,method:d.method||'',note:d.note||''});
+}
+return valid;
+}
+document.querySelector('#go').onclick=async()=>{
+const button=document.querySelector('#go');button.disabled=true;
+try{
+status('Checking admin access…');
+const {data:{user}}=await db.auth.getUser();if(!user)throw Error('Please sign in to the admin dashboard first, then come back to this page.');
+if(!check(await db.rpc('is_hopealive_admin')))throw Error('Your account is not authorised. If you use two-step sign-in, sign in to the admin dashboard again first.');
+status('Looking at what is already saved…');
+const added=[],kept=[];
+const saved=check(await db.from('site_settings').select('settings').eq('id',1).maybeSingle());
+if(saved&&saved.settings&&Object.keys(saved.settings).length)kept.push('your website settings');
+else{check(await db.from('site_settings').upsert({id:1,settings:await get('data/settings.json')},{onConflict:'id'}));added.push('website settings')}
+if(check(await db.from('posts').select('id').limit(1)).length)kept.push('your blog posts');
+else{
+const rows=(await get('data/posts.json')).map(p=>({slug:p.slug,title:p.title,excerpt:p.excerpt||'',body_html:p.body||'',category:p.cat||p.tag||'News',tags:p.tags||[],author:p.author||'HopeAlive Foundation',featured_image:p.img||'',published_at:p.date||null,is_draft:!!p.draft}));
+if(rows.length){check(await db.from('posts').insert(rows));added.push(rows.length+' starter posts')}
+}
+const donations=await donationRows();
+if(donations.length){check(await db.from('donations').upsert(donations,{onConflict:'source_key',ignoreDuplicates:true}));added.push('any missing donation records from the old file')}
+status((added.length?'Added: '+added.join(', ')+'.':'Nothing needed adding.')+(kept.length?' Left unchanged: '+kept.join(' and ')+'.':''));
+}catch(e){status('Import stopped: '+e.message)}
+finally{button.disabled=false}
+};
 </script></body></html>

@@ -13,13 +13,19 @@ HopeAlive is a static HTML/CSS/JavaScript website hosted on GitHub Pages, with S
 
 Open /admin.html and sign in using an invited Supabase Auth user whose UUID is in public.admin_users.
 
+- Sign-in security: each administrator should switch on two-step sign-in here. Migration 010 makes the database enforce it.
+
 - Posts: create, edit, publish and draft content.
-- Media library: upload images/videos, edit display names, alt text, captions and categories, and control Gallery publication.
+- Media library: uploads start private. Location data is removed and photos are made smaller in the browser before upload. Upload images/videos, edit display names, alt text, captions and categories, and control Gallery publication.
 - Media browsing is paginated (24 records per page) with server-side display-name search, image/video and public/private filters, plus date/name sorting.
 - Media integrity scan reports unregistered objects, referenced-but-unregistered objects and broken media metadata. Deletion is confirmed, reference-checked and queued for retry on partial failure.
 - Settings: use a visual, no-code editor to change public contact/social details, donation information, homepage images, impact figures, gallery items, trustees/team profiles and editable page headings/intros across the main website. Repeatable content sections have Add/Remove controls, URL checks and previews; save to update the public site. The previous raw JSON editor is removed.
-- Messages and donations: manage the relevant records.
-- Activity log: review administrator activity records.
+- Messages and donations: manage the relevant records. The Messages tab shows how many are new, and SUPABASE_SETUP.md explains how to be alerted by email.
+- Activity log: review administrator activity records. Changes to the donation account and public contact details show the old and new values.
+
+On a new, empty database, open /supabase-migrate.html while signed in to add the starter posts and settings. It never replaces anything that is already saved.
+
+To allow comments on posts, enable GitHub Discussions, get the values from giscus.app and enter them under Settings.
 
 The display name is separate from the original uploaded filename and Storage object path. Physical Storage renaming is intentionally disabled to preserve URLs and attachment references. See [MEDIA_MANAGEMENT.md](MEDIA_MANAGEMENT.md).
 
