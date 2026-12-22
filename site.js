@@ -98,12 +98,91 @@ document.onkeydown=e=>{
  if(e.key==='ArrowRight'){e.preventDefault();show(gi+1);return}
 };
 let tx=0;lb.ontouchstart=e=>{tx=e.touches[0].clientX};lb.ontouchend=e=>{const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>50)show(gi+(d<0?1:-1))};
+// ===== CONTACT FORM =====
+// Set up straight away: a visitor who presses Send early waits for the saved settings instead of losing the message to a page reload.
+const fm=$('#form');
+let contactReady=()=>{};
+const contactDb=new Promise(resolve=>{contactReady=resolve});
+const human={token:'',widget:null,waiting:[]};
+const setHumanToken=token=>{human.token=token;if(token)human.waiting.splice(0).forEach(done=>done())};
+const startHumanCheck=()=>{
+ if(!fm||!C.turnstileSiteKey)return;
+ const box=document.createElement('div');box.id='turnstile-widget';fm.querySelector('button[type="submit"]').before(box);
+ const ts=document.createElement('script');ts.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';ts.async=true;
+ ts.onload=()=>{if(window.turnstile)human.widget=window.turnstile.render(box,{sitekey:C.turnstileSiteKey,callback:setHumanToken,'expired-callback':()=>setHumanToken(''),'error-callback':()=>setHumanToken('')})};
+ document.head.appendChild(ts);
+};
+// Each check can be used once, so a new one is needed after every attempt, not only after a success.
+const renewHumanCheck=()=>{human.token='';if(window.turnstile&&human.widget!==null)window.turnstile.reset(human.widget)};
+const waitForHumanCheck=ms=>human.token?null:Promise.race([new Promise(done=>human.waiting.push(done)),new Promise(done=>setTimeout(done,ms))]);
+const orEmailUs=text=>text+' You can also email us at '+C.email+'.';
+// The server explains why it refused a message; the library hides that behind a technical error.
+const contactProblem=async error=>{
+ try{const body=await error.context.json();if(typeof body.error==='string'&&body.error)return orEmailUs(body.error)}catch(_){}
+ return orEmailUs('Sorry, your message could not be sent.');
+};
+const sendContactMessage=async f=>{
+ const db=await contactDb;
+ if(db){
+  if(C.turnstileSiteKey){
+   await waitForHumanCheck(8000);
+   if(!human.token)return {text:orEmailUs(human.widget===null?'The “are you human” check could not load. Please refresh the page and try again.':'Please complete the “are you human” check above the button, then press Send message again.')};
+  }
+  const text=name=>String(f.get(name)||'').trim();
+  const {data,error}=await db.functions.invoke('contact-submit',{body:{sender_name:text('name'),sender_email:text('email'),message:text('msg'),website:String(f.get('website')||''),turnstile_token:human.token}});
+  renewHumanCheck();
+  if(error){console.error('Contact message was not accepted.',error);return {text:await contactProblem(error)}}
+  if(data&&data.error)return {text:orEmailUs(data.error)};
+  return {sent:true};
+ }
+ if(C.formspree){
+  const r=await fetch(C.formspree,{method:'POST',body:f,headers:{Accept:'application/json'}});
+  if(r.ok)return {sent:true};
+ }
+ return {text:orEmailUs('Sorry, your message could not be sent.')};
+};
+if(fm){
+ const button=fm.querySelector('button[type="submit"]'),status=$('#fs');
+ fm.onsubmit=async e=>{
+  e.preventDefault();
+  if(button.disabled)return;
+  const f=new FormData(fm);
+  button.disabled=true;status.textContent='Sending…';
+  let result;
+  const tooSlow=new Promise(done=>setTimeout(()=>done({text:orEmailUs('This is taking too long, so your message may not have been sent. Please check your connection and try again.')}),45000));
+  try{result=await Promise.race([sendContactMessage(f),tooSlow])}catch(error){console.error('Contact message could not be sent.',error);result={text:orEmailUs('Sorry, your message could not be sent.')}}
+  if(result.sent)fm.reset();
+  status.textContent=result.sent?'Thank you. Your message has been sent.':result.text;
+  button.disabled=false;
+ };
+ button.disabled=false; // contact.html keeps it off until this point
+}
 (async()=>{
 const J=async f=>{try{const r=await fetch(f+'?v='+Date.now());return r.ok?await r.json():null}catch(_){return null}};
 const db=await hopeDbReady;let st=null,po=null;
 let mediaRows=[],settingsLoaded=false,postsLoaded=false;
-if(db){try{const [{data:sr,error:se},{data:pr,error:pe}]=await Promise.all([db.from('site_settings').select('settings').eq('id',1).maybeSingle(),db.from('posts').select('*').eq('is_draft',false).order('published_at',{ascending:false})]);if(!se){settingsLoaded=true;st=sr&&sr.settings&&typeof sr.settings==='object'?sr.settings:{}}if(!pe){postsLoaded=true;po=(pr||[]).map(p=>({slug:p.slug,title:p.title,date:p.published_at||'',cat:p.category,tags:p.tags||[],author:p.author,excerpt:p.excerpt,img:p.featured_image,body:p.body_html,media:p.media||[],draft:p.is_draft}))}}catch(_){}try{const {data:mr,error:me}=await db.from('media_assets').select('*').eq('is_published',true).order('created_at',{ascending:false});if(!me&&mr)mediaRows=mr}catch(_){}}
-if(!settingsLoaded)st=await J('data/settings.json');if(!postsLoaded)po=await J('data/posts.json');if(st)Object.assign(C,st);if(!C.hero)C.hero='hopealive-home-team.jpg';const applySiteContent=()=>{const content=C.content&&typeof C.content==='object'?C.content:{};document.querySelectorAll('[data-site-content]').forEach(node=>{const value=content[node.dataset.siteContent];if(typeof value==='string'&&value.trim())node.textContent=value;});};applySiteContent();galleryItems=[...C.gallery.map(x=>({...x,type:x.type||'image',category:x.category||'General'})),...mediaRows.map(m=>({src:m.public_url,cap:m.display_name||m.filename,description:m.caption||'',alt:m.alt_text||m.display_name||m.filename,category:m.category,type:m.media_type,path:m.storage_path}))];
+// The three questions go out together. A failed one is tried once more, then the saved copy is shown, so visitors never stare at empty sections while the database is down.
+const ask=async question=>{
+ const started=Date.now(),failed={data:null,error:true},once=()=>Promise.race([Promise.resolve(question()).catch(()=>failed),new Promise(done=>setTimeout(()=>done(failed),12000))]);
+ const first=await once();
+ if(!first.error||Date.now()-started>2000)return first;
+ await new Promise(done=>setTimeout(done,600));
+ return once();
+};
+if(db){
+ const [sr,pr,mr]=await Promise.all([
+  ask(()=>db.from('site_settings').select('settings').eq('id',1).retry(false).maybeSingle()),
+  ask(()=>db.from('posts').select('*').eq('is_draft',false).order('published_at',{ascending:false}).retry(false)),
+  ask(()=>db.from('media_assets').select('*').eq('is_published',true).order('created_at',{ascending:false}).retry(false))
+ ]);
+ if(!sr.error){settingsLoaded=true;st=sr.data&&sr.data.settings&&typeof sr.data.settings==='object'?sr.data.settings:{}}
+ if(!pr.error){postsLoaded=true;po=(pr.data||[]).map(p=>({slug:p.slug,title:p.title,date:p.published_at||'',cat:p.category,tags:p.tags||[],author:p.author,excerpt:p.excerpt,img:p.featured_image,body:p.body_html,media:p.media||[],draft:p.is_draft}))}
+ if(!mr.error)mediaRows=mr.data||[];
+}
+if(!settingsLoaded)st=await J('data/settings.json');if(!postsLoaded)po=await J('data/posts.json');if(st)Object.assign(C,st);if(!C.hero)C.hero='hopealive-home-team.jpg';startHumanCheck();contactReady(db);
+// A file name such as "IMG_2034.jpg" is not a caption, and it can contain a child's name.
+const caption=text=>/\.(jpe?g|png|webp|gif|mp4|webm|mov)$/i.test(String(text||'').trim())?'':String(text||'').trim();
+const applySiteContent=()=>{const content=C.content&&typeof C.content==='object'?C.content:{};document.querySelectorAll('[data-site-content]').forEach(node=>{const value=content[node.dataset.siteContent];if(typeof value==='string'&&value.trim())node.textContent=value;});};applySiteContent();galleryItems=[...C.gallery.map(x=>({...x,type:x.type||'image',category:x.category||'General'})),...mediaRows.map(m=>({src:m.public_url,cap:caption(m.display_name)||m.category,description:m.caption||'',alt:m.alt_text||m.caption||caption(m.display_name)||m.category,category:m.category,type:m.media_type,path:m.storage_path}))];
 set('#pill',PIL.map(([c,t,d],i)=>`<li style="--c:var(${c})"><svg aria-hidden="true"><use href="#s${i+1}"/></svg><h3>${t}</h3><p>${d}</p></li>`).join(''));
 set('#tiles',PIL.map(([c,t],i)=>`<a class="tile" href="programmes.html" style="--c:var(${c})"><svg aria-hidden="true"><use href="#s${i+1}"/></svg>${t}</a>`).join(''));
 set('#crew',C.team.map((t,i)=>`<div><div class="av" style="--c:var(${COL[i%3]})">${t.p?`<img src="${IMG(t.p)}" alt="${t.n}">`:t.n.split(' ').map(w=>w[0]).join('')}</div><h3>${t.n}</h3><p><b>${t.r}</b></p>${t.b?`<p style="margin-top:8px">${t.b}</p>`:''}</div>`).join(''));
@@ -205,13 +284,6 @@ if(C.whatsapp)L.push(['WhatsApp',`<a href="https://wa.me/${C.whatsapp}">Message 
 const S=Object.entries(C.social).filter(([,u])=>u);
 if(S.length)L.push(['Follow us',S.map(([k,u])=>`<a href="${u}" target="_blank" rel="noopener">${k}</a>`).join(', ')]);
 set('#details',L.map(([k,v])=>`<p><b>${k}</b><br>${v}</p>`).join(''));
-const fm=$('#form');let turnstileToken='';
-if(fm&&C.turnstileSiteKey){const widget=document.createElement('div');widget.id='turnstile-widget';const submit=fm.querySelector('button[type="submit"]');submit.before(widget);const ts=document.createElement('script');ts.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';ts.async=true;ts.defer=true;ts.onload=()=>{if(window.turnstile)window.turnstile.render(widget,{sitekey:C.turnstileSiteKey,callback:token=>{turnstileToken=token},'expired-callback':()=>{turnstileToken=''},'error-callback':()=>{turnstileToken=''}})};document.head.appendChild(ts)}
-if(fm)fm.onsubmit=async e=>{e.preventDefault();const f=new FormData(fm),status=$('#fs');status.textContent='Sending…';if(C.turnstileSiteKey&&!turnstileToken){status.textContent='Please complete the verification challenge.';return}const payload={sender_name:String(f.get('name')||'').trim(),sender_email:String(f.get('email')||'').trim(),message:String(f.get('msg')||'').trim()};
- if(db){try{const {data,error}=await db.functions.invoke('contact-submit',{body:{...payload,website:String(f.get('website')||''),turnstile_token:turnstileToken}});if(error)throw error;if(data&&data.error)throw Error(data.error);fm.reset();turnstileToken='';if(window.turnstile)window.turnstile.reset();status.textContent='Thank you. Your message has been sent.';return}catch(err){console.error('Supabase contact submission failed',err);status.textContent=err.message||'Sorry, your message could not be sent. Please email us directly.';return}}
- if(C.formspree){try{const r=await fetch(C.formspree,{method:'POST',body:f,headers:{Accept:'application/json'}});if(!r.ok)throw 0;fm.reset();status.textContent='Thank you. Your message has been sent.'}catch(_){status.textContent='Sorry, that did not send. Please email us directly.'}return}
- status.textContent='Sorry, the message could not be sent. Please email us directly.';
-};
 // ===== BLOG =====
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ALL=(po||[]).filter(p=>!p.draft).sort((a,b)=>b.date.localeCompare(a.date));
@@ -220,7 +292,7 @@ const fmt=d=>new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',m
 const mon=m=>new Date(m+'-01T00:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
 const rt=p=>Math.max(1,Math.round(String(p.body||'').replace(/<[^>]+>/g,' ').split(/\s+/).length/200))+' min read';
 const postImage=p=>p.img||(p.media||[]).find(m=>m.type==='image')?.url||'';
-const postMediaHtml=p=>(p.media||[]).map(m=>m.type==='video'?'<figure><video controls playsinline preload="metadata" src="'+esc(m.url)+'"></video><figcaption>'+esc(m.caption||'')+'</figcaption></figure>':'<figure><img loading="lazy" src="'+esc(IMG(m.url))+'" alt="'+esc(m.caption||p.title)+'"><figcaption>'+esc(m.caption||'')+'</figcaption></figure>').join('');
+const postMediaHtml=p=>(p.media||[]).map(m=>m.type==='video'?'<figure><video controls playsinline preload="metadata" src="'+esc(m.url)+'"></video><figcaption>'+esc(caption(m.caption))+'</figcaption></figure>':'<figure><img loading="lazy" src="'+esc(IMG(m.url))+'" alt="'+esc(caption(m.caption)||p.title)+'"><figcaption>'+esc(caption(m.caption))+'</figcaption></figure>').join('');
 const lk=(k,v)=>`blog.html?${k}=${encodeURIComponent(v)}`,pu=p=>`post.html?p=${encodeURIComponent(p.slug)}`;
 const thumb=(p,i)=>postImage(p)?`<img src="${IMG(postImage(p))}" alt="" loading="lazy">`:`<svg aria-hidden="true"><use href="#s${i%5+1}"/></svg>`;
 const row=(p,i)=>`<a class="row" href="${pu(p)}"><div class="th" style="--c:var(${COL[i%5]})">${thumb(p,i)}</div><div><div class="meta"><span>${fmt(p.date)}</span><span class="tag">${esc(cat(p))}</span></div><h3>${esc(p.title)}</h3><p>${esc(p.excerpt)}</p></div></a>`;
