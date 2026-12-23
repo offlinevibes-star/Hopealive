@@ -35,15 +35,17 @@ const below = (title, host) => () => {
   const text = document.createRange(); text.selectNodeContents(title);
   return text.getBoundingClientRect().bottom - host.getBoundingClientRect().top + 16;
 };
+// On a wide screen it stands beside the title, and never behind it.
+const beside = (title, host) => () => { const text = document.createRange(); text.selectNodeContents(title); return text.getBoundingClientRect().right - host.getBoundingClientRect().left; };
 const hero = one(".hero .city"), top = one(".top");
 if (hero) {
   const hint = document.createElement("span"); hint.className = "turn-hint"; hint.setAttribute("aria-hidden", "true"); hint.textContent = "Drag to turn the city";
-  build(hero, { time: 0, standing, followScroll: true, top: below(one(".hero h1"), hero) }).then((city) => { if (city && !still) hero.append(hint); });
+  build(hero, { time: 0, standing, followScroll: true, top: below(one(".hero h1"), hero), clear: beside(one(".hero h1"), hero) }).then((city) => { if (city && !still) hero.append(hint); });
 }
 if (top) {
   const host = document.createElement("div"); host.className = "city"; top.prepend(host);
   if (time > .6) { top.classList.add("late"); document.body.classList.add("is-late"); }
-  build(host, { time, standing, lights: time > .6 ? 1 : 0, followScroll: true, top: below(one("h1", top), host) });
+  build(host, { time, standing, lights: time > .6 ? 1 : 0, followScroll: true, top: below(one("h1", top), host), clear: beside(one("h1", top), host) });
 }
 
 // ---------- Evening: the sun goes down and one light comes on for each of them ----------

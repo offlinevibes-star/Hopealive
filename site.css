@@ -62,11 +62,11 @@ body:has(#menu.open){overflow:hidden}
 
 /* ---------- The 3D city, and the sky and hill that are there before it ---------- */
 .city{position:absolute;inset:0;overflow:hidden;touch-action:pan-y;cursor:grab;background:linear-gradient(#8fd0ec,#d3eef6 45%,#fff0cd 78%);view-transition-name:city}
-.city::before{content:"";position:absolute;left:50%;top:73%;width:max(150%,1500px);aspect-ratio:4/1;transform:translateX(-32%);border-radius:50%;background:var(--ground)}
+.city::before{content:"";position:absolute;left:50%;top:73%;width:max(190%,1900px);aspect-ratio:2.4/1;transform:translateX(-38%);border-radius:50%;background:var(--ground)}
 .city canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}
 .city-on canvas{opacity:1}
 .city:active{cursor:grabbing}
-.city.flat::after{content:"";position:absolute;left:73%;top:73%;height:62%;aspect-ratio:905/630;transform:translate(-47.7%,-89%);background:url(city.webp) bottom/contain no-repeat}
+.city.flat::after{content:"";position:absolute;left:75%;top:73%;width:min(44%,640px);aspect-ratio:905/630;transform:translate(-47.7%,-89%);background:url(city.webp) bottom/contain no-repeat}
 .late .city{background:linear-gradient(var(--night),var(--dusk) 60%,#4a2f5e)}
 .late .city.flat::after,.evening .city.flat::after{filter:brightness(.55) saturate(.8)}
 .turn-hint{position:absolute;right:clamp(20px,4vw,40px);bottom:20px;z-index:1;padding:6px 12px;border-radius:2px;background:#fff6dfd9;font-size:15px;font-weight:600;pointer-events:none;transition:opacity .4s}
@@ -119,7 +119,7 @@ h2+.two p:first-child{margin-top:0}
 .door.ajar h3{transform:rotateY(-17deg)}
 .door.open h3{transform:rotateY(-104deg)}
 @media(hover:hover){.doors .door:not(.open):hover h3{transform:rotateY(-17deg)}.doors .door:hover .room{visibility:visible}}
-.leaf{position:absolute;inset:0;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:20px 18px 22px;border:0;border-radius:0;background:var(--c);color:var(--on,#fff);font:700 21px/1.12 var(--title);text-align:left;cursor:pointer;backface-visibility:hidden}
+.leaf{position:absolute;inset:0;width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:20px 16px 22px;border:0;border-radius:0;background:var(--c);color:var(--on,#fff);font:700 clamp(15.5px,1.52vw,21px)/1.12 var(--title);text-align:left;cursor:pointer;backface-visibility:hidden}
 .leaf svg{width:58%;max-width:92px;aspect-ratio:1;align-self:center;margin-top:10px}
 .leaf::before,.leaf::after{content:"";position:absolute;pointer-events:none}
 .leaf::before{inset:12px;box-shadow:inset 0 0 0 3px #ffffff2e,inset 0 0 0 5px #00000014}
@@ -167,6 +167,7 @@ h2+.two p:first-child{margin-top:0}
 /* ---------- A new morning ---------- */
 .hill{background:var(--gold);margin-top:clamp(70px,11vw,170px);padding-top:clamp(30px,4vw,56px)}
 .hill::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:clamp(70px,11vw,170px);background:var(--gold);clip-path:ellipse(58% 100% at 50% 100%)}
+.night:not([hidden])+[hidden]+.hill::after{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:calc(100% - 1px);height:calc(clamp(70px,11vw,170px) + 3px);background:var(--bark)}
 .hill .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px 64px;align-items:start}
 .hill .lead{margin-top:0}
 .hill .btn{margin-top:22px}
@@ -323,6 +324,12 @@ a.tag:hover{background:var(--gold)}
 .share{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .author{margin-top:36px;padding:22px 26px;background:var(--morning)}
 
+@media(max-width:1010px){
+ .doors{display:flex;gap:18px;margin:16px calc(50% - 50vw) 20px;padding:44px max(20px,4vw) 44px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
+ .doors::-webkit-scrollbar{display:none}
+ .doors .door{flex:0 0 min(68vw,256px);scroll-snap-align:center}
+ .doors .leaf{font-size:21px;padding:20px 18px 22px}
+}
 @media(max-width:960px){
  #bg{display:flex}
  nav ul{position:fixed;inset:0;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;max-height:100dvh;overflow-y:auto;padding:88px clamp(24px,8vw,64px) calc(32px + env(safe-area-inset-bottom));background:var(--gold);color:var(--earth);clip-path:circle(0 at calc(100% - 44px) 36px);visibility:hidden;transition:clip-path .5s cubic-bezier(.4,.1,.2,1),visibility 0s .5s}
@@ -341,11 +348,8 @@ a.tag:hover{background:var(--gold)}
  .hero .turn-hint{left:50%;right:auto;bottom:auto;top:78%;transform:translateX(-50%);padding:4px 10px;white-space:nowrap}
  .top{--tall:480px}
  .top h1{align-content:start;padding-top:calc(var(--bar) + 18px)}
- .city.flat::after{left:48%;top:75%;width:80%;height:auto}
+ .city.flat::after{left:48%;top:75%;width:66%;height:auto}
  .city::before{top:75%;transform:translateX(-50%)}
- .doors{display:flex;gap:18px;margin:16px calc(50% - 50vw) 20px;padding:44px max(20px,4vw) 44px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none}
- .doors::-webkit-scrollbar{display:none}
- .doors .door{flex:0 0 min(68vw,256px);scroll-snap-align:center}
  .mission{grid-template-columns:minmax(0,1fr)}
  .evening{display:block;min-height:0;background:linear-gradient(var(--air) 50%,var(--ground) 50%)}
  .evening .head{padding-top:72px;padding-bottom:4px;background:var(--air)}

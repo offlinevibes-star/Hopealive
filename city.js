@@ -210,7 +210,8 @@ function mount(host, options = {}) {
   function frame(w, h) {
     const beside = options.beside !== undefined ? options.beside : w > 860, top = options.top ? options.top() : beside ? 84 : 24, y = beside ? -.46 : -.5, stand = (1 - y) / 2 * h;
     const unit = Math.max(10, Math.min((stand - top) / highest, beside ? w * .043 : w * .08)); // pixels for one step
-    return { x: beside ? (options.x || .46) : -.85 * unit / (w / 2), y, unit };
+    const clear = options.clear ? options.clear() : 0; // where the text ends: the towers stand to the right of it
+    return { x: beside ? Math.min(1 - 13.4 * unit / w, Math.max(options.x || .4, (clear + 28 + 3.1 * unit) * 2 / w - 1)) : -.85 * unit / (w / 2), y, unit };
   }
   function draw(now) {
     const [w, h] = size, hour = hourAt(time), wide = frame(w, h);
