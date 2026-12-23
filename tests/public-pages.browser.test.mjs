@@ -57,7 +57,7 @@ test("an opened photo fills the viewer on a computer and on a phone", { skip }, 
     assert.ok(photo.width > width * 0.7, `the photo is only ${Math.round(photo.width)} of ${width} pixels wide`);
     for (const button of [".viewer-close", ".pv", ".nx"]) {
       const box = await page.locator("#lb " + button).boundingBox();
-      assert.ok(box.x + box.width <= photo.x || box.x >= photo.x + photo.width || box.y + box.height <= photo.y, `${button} covers the photo at ${width} pixels`);
+      assert.ok(box.x + box.width <= photo.x || box.x >= photo.x + photo.width || box.y + box.height <= photo.y || box.y >= photo.y + photo.height, `${button} covers the photo at ${width} pixels`);
     }
   }
 }));

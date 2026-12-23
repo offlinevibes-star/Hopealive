@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const css=readFileSync(new URL('../style.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('../site.css',import.meta.url),'utf8');
 const adminCss=readFileSync(new URL('../admin-media.css',import.meta.url),'utf8');
 const site=readFileSync(new URL('../site.js',import.meta.url),'utf8');
 const admin=readFileSync(new URL('../admin.html',import.meta.url),'utf8');

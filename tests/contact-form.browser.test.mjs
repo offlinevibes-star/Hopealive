@@ -81,7 +81,7 @@ test("when the database is down, visitors see the saved copy within a few second
   const started = Date.now();
   await open("index.html");
   await page.waitForSelector(".arch img");
-  assert.equal(await page.locator("#tiles .tile").count(), 5);
+  assert.equal(await page.locator("#tiles .door").count(), 5);
   assert.equal(await page.locator("#latest .row").count(), 3);
   assert.ok(Date.now() - started < 5000, `took ${Date.now() - started} ms`);
 }));

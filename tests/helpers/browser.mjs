@@ -47,7 +47,7 @@ export async function openSite() {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const origin = "http://127.0.0.1:" + server.address().port;
-  const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox", "--disable-background-networking", "--disable-component-update"] });
+  const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox", "--disable-background-networking", "--disable-component-update", "--enable-unsafe-swiftshader"] });
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   context.setDefaultTimeout(15000);
   const outside = new Map();

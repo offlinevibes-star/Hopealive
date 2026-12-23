@@ -1,0 +1,95 @@
+// The look of the public pages: the 3D city, the doors and the evening, and what remains when 3D or movement is not possible.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { openSite, skip } from "./helpers/browser.mjs";
+
+const visit = async (run) => { const site = await openSite(); try { await run(site); } finally { await site.close(); } };
+const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "post.html?p=a-post", "contact.html", "get-involved.html"];
+const STATS = [{ n: "700+ ", l: "girls reached" }, { n: "200+", l: "students supported" }, { n: "7", l: "communities" }, { n: "5", l: "scholarships" }];
+const fill = ({ supabase, origin }) => {
+  supabase.tables.site_settings[0].settings = { stats: STATS, whatsapp: "2348000000000", phone: "+234 800 000 0000", bank: { bank: "Bank", name: "HopeAlive", number: "0123456789" } };
+  supabase.tables.posts.push({ id: "1", slug: "a-post", title: "A post", excerpt: "Short text", body_html: "<p>Hello</p>", category: "News", tags: ["arts"], author: "HopeAlive", featured_image: "", published_at: "2026-12-01", is_draft: false, media: [] });
+  for (let i = 0; i < 14; i++) supabase.tables.media_assets.push({ id: String(i), display_name: "Photo " + i, caption: "", alt_text: "", category: "Education", media_type: "image", public_url: origin + "/hopealive-home-team.jpg", is_published: true });
+};
+const ready = (page) => page.waitForFunction(() => typeof galleryItems !== "undefined" && galleryItems.length === 14);
+
+test("no page scrolls sideways, from a small phone to a wide screen", { skip }, () => visit(async (site) => {
+  fill(site);
+  for (const width of [320, 390, 768, 1280]) {
+    await site.page.setViewportSize({ width, height: 800 });
+    for (const address of PAGES) {
+      await site.open(address);
+      await ready(site.page);
+      assert.equal(await site.page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${address} at ${width} pixels`);
+    }
+  }
+}));
+
+test("in the evening city every figure has a building with exactly that many lights", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await site.open("index.html");
+  await page.waitForSelector("#impact .city-on canvas, #impact .city.flat", { state: "attached" }).catch(() => {});
+  await page.evaluate(() => document.querySelector("#impact").scrollIntoView());
+  await page.waitForFunction(() => document.querySelector(".evening").city);
+  const lit = await page.evaluate(() => document.querySelector(".evening").city.lit);
+  assert.deepEqual(lit.sort((a, b) => a.index - b.index).map(({ windows }) => windows), [700, 200, 7, 5]);
+  assert.deepEqual(await page.evaluate(() => { const host = document.createElement("div"); host.style.cssText = "width:300px;height:300px"; document.body.append(host); const { perLight, lit } = HopeCity.mount(host, { numbers: [5000, 0, 40] }); return { perLight, lit }; }), { perLight: 4, lit: [{ index: 0, windows: 1250 }, { index: 2, windows: 10 }] });
+  await page.waitForFunction(() => document.querySelector("[data-stat='0'] b").textContent === "700+"); // counted up to the real figure
+  await page.locator("[data-stat='1']").focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.getAttribute("[data-stat='1']", "aria-pressed"), "true");
+  assert.equal(await page.evaluate(() => document.querySelector(".evening").city.focused), 1);
+  await page.keyboard.press("Enter");
+  assert.equal(await page.getAttribute("[data-stat='1']", "aria-pressed"), "false");
+}));
+
+test("the doors open with the keyboard, one at a time, and a closed room cannot be reached", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await site.open("index.html");
+  await ready(page);
+  const state = () => page.evaluate(() => [...document.querySelectorAll(".doors .door")].map((door) => (door.querySelector(".leaf").getAttribute("aria-expanded") === "true" ? "open" : "closed") + (door.querySelector(".room").inert ? "" : "+")));
+  assert.deepEqual(await state(), ["closed", "closed", "closed", "closed", "closed"]);
+  await page.locator(".leaf").first().focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await state(), ["open+", "closed", "closed", "closed", "closed"]);
+  await page.locator(".leaf").nth(1).focus();
+  await page.keyboard.press("Space");
+  assert.deepEqual(await state(), ["closed", "open+", "closed", "closed", "closed"]);
+  assert.match(await page.locator(".room").nth(1).innerText(), /Educational opportunity/);
+}));
+
+test("without 3D a still picture stands in, and every figure and text is there", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await site.open("index.html");
+  await ready(page);
+  await page.waitForFunction(() => document.querySelectorAll(".city.flat").length === 2);
+  assert.deepEqual(await page.locator("#stats b").allTextContents(), ["700+", "200+", "7", "5"]);
+  assert.equal(await page.isVisible("#lights-note"), false, "it would speak of lights that are not there");
+  await page.locator("[data-stat='2']").click();
+  assert.equal(await page.getAttribute("[data-stat='2']", "aria-pressed"), "false");
+}));
+
+test("with reduced motion everything is in its final place at once", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await site.open("index.html");
+  await ready(page);
+  assert.deepEqual(await page.locator("#stats b").allTextContents(), ["700+", "200+", "7", "5"]);
+  assert.equal(await page.locator(".turn-hint").count(), 0);
+  await site.open("programmes.html");
+  await ready(page);
+  await page.waitForFunction(() => document.querySelectorAll(".pill .door.open").length === 5);
+}));
+
+test("the admin page keeps its own look, and the 3D city stays lighter than a photo", async () => {
+  const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
+  const admin = await read("admin.html");
+  assert.ok(admin.includes('href="style.css"') && !admin.includes("site.css"));
+  assert.ok((await read("city.js")).length < 40_000);
+});

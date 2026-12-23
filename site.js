@@ -31,8 +31,8 @@ const PIL=[
 ['--leaf','Sustainable development','Promoting community-led development that makes use of sustainable technologies.'],
 ['--sky','Holistic transformation','Offering education, empowerment and exposure to innovation for youth and disadvantaged communities.']];
 document.head.insertAdjacentHTML('beforeend','<meta name="theme-color" content="#ffc233"><link rel="icon" href="hopealive-logo.jpg" type="image/jpeg">');
-B.insertAdjacentHTML('afterbegin',`<svg width="0" height="0" style="position:absolute" aria-hidden="true">${['<path d="M0 100V0a100 100 0 0 1 100 100z"/>','<circle cx="50" cy="50" r="50"/>','<path d="M0 100V50a50 50 0 0 1 100 0v50z"/>','<path d="M0 100C0 45 45 0 100 0c0 55-45 100-100 100z"/>','<path d="M50 0c5 35 15 45 50 50-35 5-45 15-50 50-5-35-15-45-50-50 35-5 45-15 50-50z"/>'].map((s,i)=>`<symbol id="s${i+1}" viewBox="0 0 100 100" fill="currentColor">${s}</symbol>`).join('')}</svg><a class="skip" href="#main">Skip to content</a><header><div class="wrap"><nav aria-label="Main"><a class="logo" href="index.html"><img class="brand-logo" src="hopealive-logo.jpg" alt="HopeAlive Foundation"></a><button id="bg" aria-expanded="false" aria-controls="menu">Menu</button><ul id="menu">${NAV.map(([f,t])=>`<li><a href="${f}.html"${f==pg||(f=='blog'&&pg=='post')?' aria-current="page"':''}>${t}</a></li>`).join('')}<li><a class="btn" href="get-involved.html">Donate</a></li></ul></nav></div></header>`);
-B.insertAdjacentHTML('beforeend',`<footer><div class="wrap"><a class="logo" href="index.html"><img class="brand-logo" src="hopealive-logo.jpg" alt="HopeAlive Foundation"></a><p><b>HopeAlive Foundation for Education and Community Development</b></p><p>Incorporated Trustees, CAC IT No. 8700520</p><p>Tax ID (TIN): 33447613-0001</p><p>No 8, Umuozuo Street, Aba, Abia State, Nigeria</p><p class="fl">${NAV.concat([['get-involved','Get involved']]).map(([f,t])=>`<a href="${f}.html">${t}</a>`).join('')}</p><p>&copy; ${new Date().getFullYear()} HopeAlive Foundation. Not-for-profit and non-political.</p></div></footer><div id="lb" class="gallery-viewer" role="dialog" aria-modal="true" aria-label="Gallery viewer" aria-hidden="true"><div class="viewer-shell"><button class="x viewer-close" type="button" aria-label="Close slideshow">&times;</button><div class="viewer-stage"><button class="pv viewer-arrow" type="button" aria-label="Previous item">&lsaquo;</button><div class="viewer-media"><img class="lb-image" alt=""><video class="lb-video" controls playsinline preload="metadata" hidden></video></div><button class="nx viewer-arrow" type="button" aria-label="Next item">&rsaquo;</button></div><div class="viewer-footer"><div class="viewer-caption"><p id="lc"></p><span id="lb-count"></span></div></div></div></div>`);
+B.insertAdjacentHTML('afterbegin',`<svg width="0" height="0" style="position:absolute" aria-hidden="true">${['<path d="M0 100V0a100 100 0 0 1 100 100z"/>','<circle cx="50" cy="50" r="50"/>','<path d="M0 100V50a50 50 0 0 1 100 0v50z"/>','<path d="M0 100C0 45 45 0 100 0c0 55-45 100-100 100z"/>','<path d="M50 0c5 35 15 45 50 50-35 5-45 15-50 50-5-35-15-45-50-50 35-5 45-15 50-50z"/>'].map((s,i)=>`<symbol id="s${i+1}" viewBox="0 0 100 100" fill="currentColor">${s}</symbol>`).join('')}</svg><a class="skip" href="#main">Skip to content</a><header><div class="wrap"><nav aria-label="Main"><a class="logo" href="index.html" aria-label="HopeAlive Foundation"><svg viewBox="-34 -26 562 402" aria-hidden="true"><path fill="#3c2c1c" d="M-34-26h562v402H-34z"/><path fill="#d89427" d="M175 62 245 5v267h-13V37l-43 35v95l-14-7zM129 181l46-23v119l-46 8zM0 333Q245 209 495 333 245 269 0 333z"/><path fill="#ffcf63" d="M245 5l70 45v227l-70-6zM175 158l34 29v87l-34 3zM323 133l39 47v103l-39-7z"/></svg><span>HopeAlive Foundation</span></a><button id="bg" aria-expanded="false" aria-controls="menu">Menu</button><ul id="menu">${NAV.map(([f,t])=>`<li><a href="${f}.html"${f==pg||(f=='blog'&&pg=='post')?' aria-current="page"':''}>${t}</a></li>`).join('')}<li><a class="btn" href="get-involved.html">Donate</a></li></ul></nav></div></header>`);
+B.insertAdjacentHTML('beforeend',`<footer><div class="wrap"><a href="index.html"><img src="hopealive-logo.jpg" alt="HopeAlive Foundation" width="504" height="559" loading="lazy"></a><div><p><b>HopeAlive Foundation for Education and Community Development</b></p><p>Incorporated Trustees, CAC IT No. 8700520</p><p>Tax ID (TIN): 33447613-0001</p><p>No 8, Umuozuo Street, Aba, Abia State, Nigeria</p><p class="fl">${NAV.concat([['get-involved','Get involved']]).map(([f,t])=>`<a href="${f}.html">${t}</a>`).join('')}</p><p>&copy; ${new Date().getFullYear()} HopeAlive Foundation. Not-for-profit and non-political.</p></div></div></footer><div id="lb" class="gallery-viewer" role="dialog" aria-modal="true" aria-label="Gallery viewer" aria-hidden="true"><div class="viewer-shell"><button class="x viewer-close" type="button" aria-label="Close slideshow">&times;</button><div class="viewer-stage"><button class="pv viewer-arrow" type="button" aria-label="Previous item">&lsaquo;</button><div class="viewer-media"><img class="lb-image" alt=""><video class="lb-video" controls playsinline preload="metadata" hidden></video></div><button class="nx viewer-arrow" type="button" aria-label="Next item">&rsaquo;</button></div><div class="viewer-footer"><div class="viewer-caption"><p id="lc"></p><span id="lb-count"></span></div></div></div></div>`);
 const bg=$('#bg'),menu=$('#menu'),lb=$('#lb');
 
 // Keep the mobile navigation usable with touch, keyboard and pointer input.
@@ -82,10 +82,17 @@ const closeGalleryViewer=()=>{
  lb.classList.remove('on');lb.setAttribute('aria-hidden','true');B.style.overflow=galleryScrollBefore;
  if(lastGalleryFocus&&typeof lastGalleryFocus.focus==='function')lastGalleryFocus.focus();
 };
+// The photo grows from its place on the page, in browsers that can do that.
+const openFrom=opener=>{
+ const go=()=>show(Number(opener.dataset.galleryOpen)),photo=opener.querySelector('img');
+ if(!document.startViewTransition||!photo||matchMedia('(prefers-reduced-motion: reduce)').matches){go();return}
+ photo.style.viewTransitionName='photo';
+ document.startViewTransition(()=>{photo.style.viewTransitionName='';go();return Promise.race([lb.querySelector('.lb-image').decode().catch(()=>{}),new Promise(done=>setTimeout(done,250))])});
+};
 document.onclick=e=>{
  const t=e.target;
  const opener=t.closest&&t.closest('[data-gallery-open]');
- if(opener){show(Number(opener.dataset.galleryOpen));return}
+ if(opener){openFrom(opener);return}
  if(t.closest&&t.closest('.pv')){show(gi-1);return}
  if(t.closest&&t.closest('.nx')){show(gi+1);return}
  if(t.matches&&t.matches('.cp')){navigator.clipboard.writeText(t.dataset.c);t.textContent='Copied';return}
@@ -187,11 +194,19 @@ if(db){
 if(!settingsLoaded)st=await J('data/settings.json');if(!postsLoaded)po=await J('data/posts.json');if(st)Object.assign(C,st);if(!C.hero)C.hero='hopealive-home-team.jpg';startHumanCheck();contactReady(db);
 // A file name such as "IMG_2034.jpg" is not a caption, and it can contain a child's name.
 const caption=text=>/\.(jpe?g|png|webp|gif|mp4|webm|mov)$/i.test(String(text||'').trim())?'':String(text||'').trim();
-const applySiteContent=()=>{const content=C.content&&typeof C.content==='object'?C.content:{};document.querySelectorAll('[data-site-content]').forEach(node=>{const value=content[node.dataset.siteContent];if(typeof value==='string'&&value.trim())node.textContent=value;});};applySiteContent();galleryItems=[...C.gallery.map(x=>({...x,type:x.type||'image',category:x.category||'General'})),...mediaRows.map(m=>({src:m.public_url,cap:caption(m.display_name)||m.category,description:m.caption||'',alt:m.alt_text||m.caption||caption(m.display_name)||m.category,category:m.category,type:m.media_type}))];
-set('#pill',PIL.map(([c,t,d],i)=>`<li style="--c:var(${c})"><svg aria-hidden="true"><use href="#s${i+1}"/></svg><h3>${t}</h3><p>${d}</p></li>`).join(''));
-set('#tiles',PIL.map(([c,t],i)=>`<a class="tile" href="programmes.html" style="--c:var(${c})"><svg aria-hidden="true"><use href="#s${i+1}"/></svg>${t}</a>`).join(''));
-set('#crew',C.team.map((t,i)=>`<div><div class="av" style="--c:var(${COL[i%3]})">${t.p?`<img src="${IMG(t.p)}" alt="${t.n}">`:t.n.split(' ').map(w=>w[0]).join('')}</div><h3>${t.n}</h3><p><b>${t.r}</b></p>${t.b?`<p style="margin-top:8px">${t.b}</p>`:''}</div>`).join(''));
+const applySiteContent=()=>{const content=C.content&&typeof C.content==='object'?C.content:{};document.querySelectorAll('[data-site-content]').forEach(node=>{const value=content[node.dataset.siteContent];if(typeof value==='string'&&value.trim())node.textContent=value.trim();});};applySiteContent();galleryItems=[...C.gallery.map(x=>({...x,type:x.type||'image',category:x.category||'General'})),...mediaRows.map(m=>({src:m.public_url,cap:caption(m.display_name)||m.category,description:m.caption||'',alt:m.alt_text||m.caption||caption(m.display_name)||m.category,category:m.category,type:m.media_type}))];
+// Behind each programme's door: a photo from the gallery that fits it, or its symbol when there is none.
+const BEHIND=[['Child protection','Events & activities'],['Education'],['Healing through the arts'],['Community','Events & activities'],['Youth empowerment']];
+const behind=i=>{
+ const found=BEHIND[i].map(name=>galleryItems.filter(x=>x.type!=='video'&&x.src&&x.category===name)).find(list=>list.length)||[];
+ return found.length?`<img src="${escMedia(IMG(found[(i*3)%found.length].src))}" alt="" loading="lazy">`:`<span class="empty"><svg aria-hidden="true"><use href="#s${i+1}"/></svg></span>`;
+};
+
+
 const escMedia=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+set('#tiles',PIL.map(([c,t,d],i)=>`<div class="door" style="--c:var(${c})"><div class="room" id="room${i}" inert>${behind(i)}<div><b>${t}</b>${d}</div></div><h3><button type="button" class="leaf" aria-expanded="false" aria-controls="room${i}"><svg aria-hidden="true"><use href="#s${i+1}"/></svg>${t}</button></h3></div>`).join(''));
+set('#pill',PIL.map(([c,t,d],i)=>`<li style="--c:var(${c})"><div class="door" aria-hidden="true"><div class="room">${behind(i)}</div><h3><span class="leaf"><svg><use href="#s${i+1}"/></svg></span></h3></div><div><h2>${t}</h2><p>${d}</p></div></li>`).join(''));
+set('#crew',C.team.map((t,i)=>`<div class="person${t.b?' full':''}"><div class="av" style="--c:var(${COL[i%5]})">${t.p?`<img src="${escMedia(IMG(t.p))}" alt="${escMedia(t.n)}">`:escMedia(t.n.split(' ').map(w=>w[0]).join(''))}</div><div><h3>${escMedia(t.n)}</h3><p><b>${escMedia(t.r)}</b></p>${t.b?`<p class="bio">${escMedia(t.b)}</p>`:''}</div></div>`).join(''));
 const GALLERY_PAGE_SIZE=12;let galleryFilter='All',galleryPage=0;
 const galleryPageNumbers=(current,total)=>{
  if(total<=7)return Array.from({length:total},(_,index)=>index+1);
@@ -277,11 +292,11 @@ initGalleryShowcase();
 const K=C.bank;
 set('#bank',(C.donateLink?`<p><a class="btn" href="${C.donateLink}" target="_blank" rel="noopener">Donate online</a></p>`:'')+(K.number?`<dl><dt>Bank</dt><dd>${K.bank}</dd><dt>Account name</dt><dd>${K.name}</dd><dt>Account number</dt><dd><b>${K.number}</b><button class="cp" data-c="${K.number}">Copy</button></dd></dl>`:C.donateLink?'':'<p>Email us and we’ll share our official account details.</p>'));
 const hd=$('.dice');
-if(hd&&C.hero)hd.outerHTML=`<div class="arch"><img src="${IMG(C.hero)}" alt="HopeAlive Foundation programme"></div>`;
-set('#stats',C.stats.map(s=>`<div><b>${s.n}</b>${s.l}</div>`).join(''));
-set('#strip',galleryItems.map((x,i)=>({x,i})).filter(v=>v.x.type!=='video').slice(0,4).map(v=>'<button type="button" class="strip-open" data-gallery-open="'+v.i+'" aria-label="View photo: '+escMedia(v.x.cap||'HopeAlive programme photo')+'"><img src="'+escMedia(IMG(v.x.src))+'" alt="" loading="lazy"></button>').join(''));
+if(hd&&C.hero)hd.outerHTML=`<div class="arch tower"><div class="face"><img src="${escMedia(IMG(C.hero))}" alt="HopeAlive Foundation programme"></div></div>`;
+set('#stats',C.stats.map((s,i)=>{const n=escMedia(String(s.n).trim()),l=escMedia(String(s.l).trim());return `<li><button type="button" data-stat="${i}" aria-pressed="false" aria-label="${n} ${l}"><b>${n}</b>${l}</button></li>`}).join(''));
+set('#strip',galleryItems.map((x,i)=>({x,i})).filter(v=>v.x.type!=='video').slice(0,10).map(v=>'<button type="button" class="strip-open" data-gallery-open="'+v.i+'" aria-label="View photo: '+escMedia(v.x.cap||'HopeAlive programme photo')+'"><img src="'+escMedia(IMG(v.x.src))+'" alt="" loading="lazy"></button>').join(''));
 [['#impact',C.stats],['#moments',galleryItems]].forEach(([q,a])=>{const e=$(q);if(e)e.hidden=!a.length});
-if(C.whatsapp)B.insertAdjacentHTML('beforeend',`<a class="wa" href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">Chat on WhatsApp</a>`);
+if(C.whatsapp)B.insertAdjacentHTML('beforeend',`<a class="wa" href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener"><span>Chat on </span>WhatsApp</a>`);
 document.querySelectorAll('[data-m]').forEach(a=>a.href=`mailto:${C.email}?subject=${encodeURIComponent(a.dataset.m)}`);
 const L=[['Email',`<a href="mailto:${C.email}">${C.email}</a>`],['Address','No 8, Umuozuo Street, Aba, Abia State, Nigeria']];
 if(C.phone)L.push(['Phone',`<a href="tel:${C.phone.replace(/\s/g,'')}">${C.phone}</a>`]);
@@ -289,6 +304,7 @@ if(C.whatsapp)L.push(['WhatsApp',`<a href="https://wa.me/${C.whatsapp}">Message 
 const S=Object.entries(C.social).filter(([,u])=>u);
 if(S.length)L.push(['Follow us',S.map(([k,u])=>`<a href="${u}" target="_blank" rel="noopener">${k}</a>`).join(', ')]);
 set('#details',L.map(([k,v])=>`<p><b>${k}</b><br>${v}</p>`).join(''));
+document.dispatchEvent(new CustomEvent('hopealive:ready',{detail:{stats:C.stats}})); // template.js adds depth and movement
 // ===== BLOG =====
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ALL=(po||[]).filter(p=>!p.draft).sort((a,b)=>b.date.localeCompare(a.date));
