@@ -75,10 +75,12 @@ test("Next and Previous can be pressed again and again with the keyboard", { ski
   assert.ok(await page.locator("#lb.on").count(), "the viewer is still open");
 }));
 
+// One second of plain colour. With a file that cannot be played, Chrome switches the video's own buttons off and the focus is lost.
+const VIDEO = "data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIVEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggEeTbuMU6uEHFO7a1OsggH/7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECPQAAAAAAAFlSua8GuAQAAAAAAADjXgQFzxYhJSiAtZs0k75yBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhB3NZQDgibCBILqBIJqBAhJUw2f8c3OgY8CAZ8iaRaOHRU5DT0RFUkSHjUxhdmY2MC4xNi4xMDBzc9ZjwItjxYhJSiAtZs0k72fIoUWjh0VOQ09ERVJEh5RMYXZjNjAuMzEuMTAyIGxpYnZweGfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDEuMDAwMDAwMDAwAB9DtnXb54EAo7+BAACA0AIAnQEqIAAgAABHCIWFiIWEiAICAnWqA/gCCCEIPQD+/olof/esr71lfesr/vWV/79pe+0vfaX+oQCjlYEB9ACxAQABEBAAGAAYWC/0AAhwABxTu2uRu4+zgQC3iveBAfGCAZ/wgQM=";
 test("the Tab key stays inside the open photo viewer, in both directions", { skip }, () => visit(async (site) => {
   const { page, open, supabase } = site;
   addPhotos(site);
-  supabase.tables.media_assets[1].media_type = "video";
+  Object.assign(supabase.tables.media_assets[1], { media_type: "video", public_url: VIDEO });
   await open("gallery.html");
   await page.locator(".gal-open").first().click();
   await page.waitForSelector("#lb.on");
@@ -92,7 +94,7 @@ test("the Tab key stays inside the open photo viewer, in both directions", { ski
   await page.keyboard.press("Tab");
   assert.ok((await focused(page)).inViewer);
   await page.keyboard.press("ArrowRight"); // the video has controls of its own
-  await page.waitForSelector("#lb .lb-video:not([hidden])");
+  await page.waitForFunction(() => document.querySelector("#lb .lb-video").readyState >= 2);
   for (let press = 1; press <= 20; press++) {
     await page.keyboard.press("Tab");
     assert.ok((await focused(page)).inViewer, `Tab ${press} left the viewer at the video`);

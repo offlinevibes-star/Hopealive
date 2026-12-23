@@ -101,6 +101,21 @@ test("before the first post there is no empty news section, and the blog says so
   assert.equal(await page.locator("#side .wd").count(), 1, "no empty lists of posts, categories and tags");
 }));
 
+test("a trustee's photo that cannot be shown gives way to the initials", { skip }, () => visit(async (site) => {
+  const { page, supabase } = site;
+  fill(site);
+  supabase.tables.site_settings[0].settings.team = [
+    { n: "Ada Obi", r: "Chairman", p: "www.linkedin.com/in/ada-obi", b: "A page is not a photo." },
+    { n: "Ben Eze", r: "Trustee", p: "hopealive-home-team.jpg", b: "" },
+    { n: "Chi  Uba", r: "Secretary", p: "", b: "" },
+  ];
+  await site.open("team.html");
+  await ready(page);
+  await page.waitForFunction(() => document.querySelectorAll("#crew .av img").length === 1);
+  assert.deepEqual(await page.locator("#crew .av").allTextContents(), ["AO", "", "CU"]);
+  assert.equal(await page.locator("#crew .av img").evaluate(async (img) => { await img.decode(); return img.alt; }), "Ben Eze");
+}));
+
 test("the admin page keeps its own look, and the 3D city stays lighter than a photo", async () => {
   const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
   const admin = await read("admin.html");

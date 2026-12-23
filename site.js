@@ -206,7 +206,10 @@ const behind=i=>{
 const escMedia=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 set('#tiles',PIL.map(([c,t,d],i)=>`<div class="door" style="--c:var(${c})"><div class="room" id="room${i}" inert>${behind(i)}<div><b>${t}</b>${d}</div></div><h3><button type="button" class="leaf" aria-expanded="false" aria-controls="room${i}"><svg aria-hidden="true"><use href="#s${i+1}"/></svg>${t}</button></h3></div>`).join(''));
 set('#pill',PIL.map(([c,t,d],i)=>`<li style="--c:var(${c})"><div class="door" aria-hidden="true"><div class="room">${behind(i)}</div><h3><span class="leaf"><svg><use href="#s${i+1}"/></svg></span></h3></div><div><h2>${t}</h2><p>${d}</p></div></li>`).join(''));
-set('#crew',C.team.map((t,i)=>`<div class="person${t.b?' full':''}"><div class="av" style="--c:var(${COL[i%5]})">${t.p?`<img src="${escMedia(IMG(t.p))}" alt="${escMedia(t.n)}">`:escMedia(t.n.split(' ').map(w=>w[0]).join(''))}</div><div><h3>${escMedia(t.n)}</h3><p><b>${escMedia(t.r)}</b></p>${t.b?`<p class="bio">${escMedia(t.b)}</p>`:''}</div></div>`).join(''));
+const initials=name=>escMedia(name.split(' ').map(word=>word[0]).join(''));
+set('#crew',C.team.map((t,i)=>`<div class="person${t.b?' full':''}"><div class="av" style="--c:var(${COL[i%5]})">${t.p?`<img src="${escMedia(IMG(t.p))}" alt="${escMedia(t.n)}">`:initials(t.n)}</div><div><h3>${escMedia(t.n)}</h3><p><b>${escMedia(t.r)}</b></p>${t.b?`<p class="bio">${escMedia(t.b)}</p>`:''}</div></div>`).join(''));
+// A photo that cannot be shown gives way to the person's initials, never to a broken picture.
+document.querySelectorAll('#crew .av img').forEach(img=>{img.onerror=()=>{img.parentNode.innerHTML=initials(img.alt)}});
 const GALLERY_PAGE_SIZE=12;let galleryFilter='All',galleryPage=0;
 const galleryPageNumbers=(current,total)=>{
  if(total<=7)return Array.from({length:total},(_,index)=>index+1);

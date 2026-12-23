@@ -67,6 +67,7 @@ body:has(#menu.open){overflow:hidden}
 .city-on canvas{opacity:1}
 .city:active{cursor:grabbing}
 .city.flat::after{content:"";position:absolute;left:75%;top:73%;width:min(44%,640px);aspect-ratio:905/630;transform:translate(-47.7%,-89%);background:url(city.webp) bottom/contain no-repeat}
+@media(min-width:861px){.top .city.flat::after{width:min(29%,300px)}}
 .late .city{background:linear-gradient(var(--night),var(--dusk) 60%,#4a2f5e)}
 .late .city.flat::after,.evening .city.flat::after{filter:brightness(.55) saturate(.8)}
 .turn-hint{position:absolute;right:clamp(20px,4vw,40px);bottom:20px;z-index:1;padding:6px 12px;border-radius:2px;background:#fff6dfd9;font-size:15px;font-weight:600;pointer-events:none;transition:opacity .4s}
@@ -200,6 +201,7 @@ footer p{margin-top:5px}
 .person p{margin-top:8px}
 .person .bio{margin-top:18px;white-space:pre-line}
 .person h3{font-size:26px}
+.person.full .av{font-size:clamp(72px,10vw,130px)}
 .person.full h3{font-size:clamp(30px,3.4vw,44px)}
 .av{overflow:hidden;aspect-ratio:4/5;display:grid;place-items:center;border:8px solid var(--gold);border-right-color:var(--deep);border-bottom-color:var(--deep);background:var(--c);color:var(--on,#fff);font:700 46px/1 var(--title)}
 .av img{width:100%;height:100%;object-fit:cover}
@@ -242,6 +244,7 @@ form .btn{justify-self:start}
 .chips button[aria-pressed=true]{background:var(--earth);color:var(--cream)}
 .gallery-summary{margin:20px 0 16px}
 .gal{--lean:0;--nod:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,1.9vw,24px);padding:clamp(16px,2.6vw,34px);background:var(--gold);transform:perspective(2200px) rotateY(calc(var(--lean)*3deg)) rotateX(calc(var(--nod)*-2.4deg));transform-style:preserve-3d;transition:transform .5s ease-out;scroll-margin-top:96px}
+.gal:empty{display:none}
 .gal figure{margin:0;display:flex;flex-direction:column;transform-style:preserve-3d}
 .gal figure:first-child{grid-column:span 2;grid-row:span 2}
 .gal-open{position:relative;flex:1;display:block;width:100%;min-height:0;aspect-ratio:1;padding:0;overflow:hidden;border:0;border-radius:0;background:var(--night);cursor:pointer;transition:transform .35s ease-out}
