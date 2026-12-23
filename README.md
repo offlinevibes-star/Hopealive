@@ -29,6 +29,25 @@ To allow comments on posts, enable GitHub Discussions, get the values from giscu
 
 The display name is separate from the original uploaded filename and Storage object path. Physical Storage renaming is intentionally disabled to preserve URLs and attachment references. See [MEDIA_MANAGEMENT.md](MEDIA_MANAGEMENT.md).
 
+## Look of the public pages
+
+- site.css holds the colours, lettering and layout of the public pages. style.css belongs to the admin pages only.
+- template.js adds depth and movement: the doors, the evening, the wall of windows. city.js draws the 3D city. Without them, every text, photo and link is still there. Where a device cannot draw in 3D, or only without a graphics chip, the city is a still picture: city.webp by day and city-night.webp by night.
+- The sun and moon switch in the top bar changes the whole site between day and night. Clicking the sun or the moon in the sky does the same. Until a visitor chooses, the site follows the setting of their device. The choice is kept in their browser only, under `hopealive-mode`.
+- Every colour has a day value in `:root` and a night value in `:root[data-mode=dark]`, both at the top of site.css.
+- Each page shows the city from its own side and at its own hour. That is set in SCENES in template.js: 0 is sunrise and 1 is night. The first hour is for the light look and the second for the dark one.
+- From page to page the city stays in place. Each page notes in the browser tab where it left the city and what time it was there, and the next page starts from that point.
+- In the evening city each impact figure from Admin → Settings has its own building, with one light for each person, community or scholarship. The number in the figure counts, so "700+" gives 700 lights. The eight largest figures get a building.
+- The photo behind each programme's door comes from the gallery category named in BEHIND in site.js.
+- The city moves only while it can be seen. It rests when nobody has touched the page for 45 seconds, and stops moving by itself on slow devices and for visitors who ask their device for less movement.
+- The lettering is Lexend, which was drawn to be easy to read, under the SIL Open Font License. fonts/ holds it in three files, so that browsers load the letters of Igbo and Yoruba and the naira sign only on pages that use them.
+
+A new public page needs three things that the others have. Copy them from about.html:
+
+1. In the head, the line with `@view-transition` and the short script after it. They make the change between pages smooth and set day or night before anything is drawn.
+2. Also in the head, the line `<link rel="expect" href="#ready" blocking="render">`.
+3. As the last thing in the body, `<i id="ready" hidden></i>`. It tells the browser that the page is complete and can be shown.
+
 ## Security and operations
 
 - Never put a Supabase service-role key, database password or Turnstile secret in frontend files.
