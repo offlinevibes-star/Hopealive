@@ -276,7 +276,9 @@ async function hopeLoadMediaPage() {
       { count: "exact" },
     );
     if (hopeMediaState.query) {
-      query = query.ilike("display_name", "%" + hopeMediaEscapeLike(hopeMediaState.query) + "%");
+      // Many display names are only the category, so the original file name is searched too.
+      const wanted = '"%' + hopeMediaEscapeLike(hopeMediaState.query).replace(/[\\"]/g, "\\$&") + '%"';
+      query = query.or("display_name.ilike." + wanted + ",filename.ilike." + wanted);
     }
     if (hopeMediaState.type !== "all") query = query.eq("media_type", hopeMediaState.type);
     if (hopeMediaState.visibility !== "all") {
@@ -376,7 +378,7 @@ async function loadMedia() {
           '<button type="submit" class="hm-btn hm-btn-primary" id="media-upload-btn">Upload files</button></div>' +
           '<p class="hm-progress" id="media-progress" role="status" aria-live="polite"></p></form></section>' +
       '<section class="hm-library"><div class="hm-section-title"><div><h3>Uploaded media</h3><p>Search, filter and update the details shown to visitors.</p></div><span id="media-count" class="hm-page-info">Loading…</span></div>' +
-        '<div class="hm-toolbar"><label class="hm-form-field hm-search"><span class="hidden">Search by display name</span><input id="media-search" type="search" placeholder="Search display names…" aria-label="Search media by display name"></label>' +
+        '<div class="hm-toolbar"><label class="hm-form-field hm-search"><span class="hidden">Search by display name or file name</span><input id="media-search" type="search" placeholder="Search names…" aria-label="Search media by display name or file name"></label>' +
           '<label class="hm-form-field">Media type<select id="media-kind"><option value="all">All media</option><option value="image">Images</option><option value="video">Videos</option></select></label>' +
           '<label class="hm-form-field">Visibility<select id="media-visibility"><option value="all">Public and private</option><option value="public">Public only</option><option value="private">Private only</option></select></label>' +
           '<label class="hm-form-field">Sort by<select id="media-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option></select></label></div>' +

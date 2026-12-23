@@ -84,7 +84,9 @@ export class FakeSupabase {
   rest({ method, url, headers, json }, [table, fn]) {
     if (table === "rpc" && fn === "is_hopealive_admin") return { body: this.secondStepDone(headers) };
     if (table === "rpc") { this.tables.admin_activity_logs.push(json); return { status: 204, body: "" }; }
-    const matches = (row) => [...url.searchParams].every(([key, value]) => !value.startsWith("eq.") || String(row[key]) === value.slice(3));
+    // or=(a.ilike."%text%",b.ilike."%text%"): the text is escaped once for the search and once for the quotes.
+    const contains = (row, list) => [...list.matchAll(/(\w+)\.ilike\."%((?:[^"\\]|\\.)*)%"/g)].some(([, column, text]) => String(row[column]).toLowerCase().includes(text.replace(/\\(.)/g, "$1").replace(/\\(.)/g, "$1").toLowerCase()));
+    const matches = (row) => [...url.searchParams].every(([key, value]) => key === "or" ? contains(row, value) : !value.startsWith("eq.") || String(row[key]) === value.slice(3));
     const rows = this.tables[table].filter(matches);
     if (method === "GET") {
       const single = (headers.accept || "").includes("pgrst.object");

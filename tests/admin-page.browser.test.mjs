@@ -79,6 +79,26 @@ test("a file that cannot be cleaned is refused, and the rest of the batch still 
   assert.match(await page.textContent("#media-progress"), /Uploaded 1 of 3\. Not uploaded: broken\.jpg .*location data could not be removed.*broken\.mp4/);
 }));
 
+test("administrators can still find a photo by its file name, also when visitors only see the category", { skip }, () => visit(async ({ supabase, page, openAdmin, origin }) => {
+  for (const filename of ['Sports day (2), "final" 100%.jpg', "Reading club.jpg", "Music_lesson.jpg"]) {
+    supabase.tables.media_assets.push({ id: filename, filename, display_name: "Education", alt_text: "", caption: "", category: "Education", storage_path: "education/1.jpg", storage_bucket: "hopealive-media", public_url: origin + "/hopealive-home-team.jpg", media_type: "image", mime_type: "image/jpeg", size_bytes: 1, is_published: true, created_at: "2026-12-01" });
+  }
+  await openAdmin("media");
+  const found = async (text) => {
+    // Wait for the answer to this search, not for one that was already on its way.
+    const answered = page.waitForResponse((response) => (new URL(response.url()).searchParams.get("or") || "").replaceAll("\\", "").includes(text));
+    await page.fill("#media-search", text);
+    await answered;
+    await page.waitForFunction(() => !document.querySelector("#media-grid .hm-skeleton"));
+    return page.locator("#media-grid h4").count();
+  };
+  assert.equal(await found("reading"), 1);
+  assert.equal(await found('(2), "final" 100%'), 1);
+  assert.equal(await found("music_"), 1);
+  assert.equal(await found("education"), 3);
+  assert.equal(await found("nothing like this"), 0);
+}));
+
 test("trying a failed upload again sends only what is left", { skip }, () => visit(async ({ supabase, page, openAdmin }) => {
   await openAdmin("media");
   let uploads = 0;

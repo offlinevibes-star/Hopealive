@@ -48,9 +48,11 @@ test("HopeAlive RLS and Storage integration checks", { skip: !configured || !cre
     assert.ifError(posts.error);
     assert.ok((posts.data || []).every((post) => post.is_draft === false));
 
-    const privateMedia = await anon.from("media_assets").select("id").eq("is_published", false);
+    const privateMedia = await anon.from("media_assets").select("public_url").eq("is_published", false);
     assert.ifError(privateMedia.error);
     assert.equal(privateMedia.data?.length || 0, 0);
+    const fileNames = await anon.from("media_assets").select("filename").limit(1);
+    assert.equal(fileNames.error?.code, "42501");
 
     const privateObjects = await anon.storage.from("hopealive-private-media").list("", { limit: 5 });
     assert.ok(privateObjects.error || (privateObjects.data || []).length === 0);
