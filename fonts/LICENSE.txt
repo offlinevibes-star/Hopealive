@@ -1,6 +1,6 @@
-Ojuju (ojuju.woff2, ojuju-dotted.woff2): bold weight only, made from the original variable font.
+The files in this folder are the typeface Lexend, cut down to the letters this website needs.
 
-Copyright 2024 The Ojuju Project Authors (https://github.com/jobosonchisa/ojuju)
+Copyright 2019 The Lexend Project Authors (https://github.com/googlefonts/lexend)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -93,10 +93,3 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
-
-================================================================
-Figtree (figtree.woff2): unchanged.
-
-Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
-
-This Font Software is licensed under the SIL Open Font License, Version 1.1.

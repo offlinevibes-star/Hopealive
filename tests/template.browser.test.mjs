@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import { openSite, skip } from "./helpers/browser.mjs";
 
 const visit = async (run) => { const site = await openSite(); try { await run(site); } finally { await site.close(); } };
@@ -56,27 +57,63 @@ test("from page to page the city stays: the next page starts where the visitor l
   const city = () => page.evaluate(() => document.querySelector(".hero .city, .top .city").city.state());
   const arrived = (time) => page.waitForFunction((to) => { const made = document.querySelector(".hero .city, .top .city").city; return made && Math.abs(made.state().time - to) < .001; }, time);
   await site.open("index.html");
-  await ready(page); await arrived(0);
+  await ready(page); await arrived(.03);
   assert.equal((await page.evaluate(() => asked[0])).from, null, "the first page has nothing to continue");
   await page.waitForTimeout(300);
   const before = await city();
   await page.locator("nav a", { hasText: "Contact" }).first().click();
-  await page.waitForURL(/contact/); await arrived(.98);
+  await page.waitForURL(/contact/); await arrived(.765);
   const { from, time } = await page.evaluate(() => asked[0]);
-  assert.equal(time, .98);
-  assert.equal(from.time, 0, "it is still morning when the visitor arrives");
+  assert.equal(time, .765);
+  assert.equal(from.time, .03, "it is still morning when the visitor arrives");
   for (const key of ["x", "y", "unit"]) assert.ok(Math.abs(from[key] - before[key]) < 1, `${key}: ${from[key]} instead of ${before[key]}`);
   assert.ok(await page.evaluate(() => smooth), "the browser takes over the last picture");
-  await page.waitForFunction(() => getComputedStyle(document.querySelector(".top h1")).color === "rgb(255, 246, 223)"); // light letters once it is night
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".top h1")).color === "rgb(255, 246, 226)"); // light letters once the sun goes down
   await page.locator("nav a", { hasText: "Home" }).first().click();
-  await page.waitForURL(/index/); await arrived(0);
-  await page.waitForFunction(() => !document.body.classList.contains("is-late") && getComputedStyle(document.querySelector(".hero h1")).color === "rgb(46, 33, 22)");
+  await page.waitForURL(/index/); await arrived(.03);
+  await page.waitForFunction(() => !document.documentElement.classList.contains("late") && getComputedStyle(document.querySelector(".hero h1")).color === "rgb(42, 30, 20)");
+}));
+
+test("the button turns day into night on every page, and the choice lasts", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await page.addInitScript(() => { // which mode is set when the page begins to appear?
+    new MutationObserver((_, watch) => { if (document.body) { window.atStart = document.documentElement.dataset.mode; watch.disconnect(); } }).observe(document, { childList: true, subtree: true });
+  });
+  const button = page.locator(".daynight"), paper = (colour) => page.waitForFunction((c) => getComputedStyle(document.body).backgroundColor === c, colour);
+  const DAY = "rgb(255, 255, 255)", NIGHT = "rgb(20, 17, 43)";
+  await site.open("index.html");
+  await ready(page); await paper(DAY);
+  assert.equal(await button.getAttribute("aria-checked"), "false");
+  await button.click();
+  await paper(NIGHT);
+  assert.equal(await button.getAttribute("aria-checked"), "true");
+  await page.waitForFunction(() => { const { time, lights } = document.querySelector(".hero .city").city.state(); return time === 1 && lights === 1; }); // night over the city, and the windows are lit
+  await site.open("about.html");
+  assert.equal(await page.evaluate(() => atStart), "dark", "the next page starts dark, without a white flash");
+  await paper(NIGHT);
+  await button.focus();
+  await page.keyboard.press("Space");
+  await paper(DAY);
+  await page.emulateMedia({ colorScheme: "dark" }); // the visitor's own choice counts more than the setting of the device
+  await site.open("blog.html");
+  await paper(DAY);
+  await page.evaluate(() => localStorage.removeItem("hopealive-mode"));
+  await site.open("blog.html");
+  await paper(NIGHT);
+}));
+
+test("the lettering has the letters of Igbo and Yoruba and the naira sign", { skip }, () => visit(async (site) => {
+  await site.open("blog.html");
+  for (const text of ["ỤụỌọỊịṄṅ", "ẸẹṢṣ", "₦"]) assert.ok(await site.page.evaluate((letters) => document.fonts.load("17px Lexend", letters).then((faces) => faces.length > 0 && faces.every((face) => face.status === "loaded")), text), text);
 }));
 
 test("every page asks for the smooth change itself, and the menu stays until the next page is there", { skip }, () => visit(async (site) => {
   for (const address of PAGES) {
     const html = await readFile(new URL("../" + address.split("?")[0], import.meta.url), "utf8");
     assert.ok(html.indexOf("@view-transition{navigation:auto}") > 0 && html.indexOf("@view-transition") < html.indexOf('rel="stylesheet"'), address + ": Chrome often reads the rule too late when it stands in a style file");
+    assert.ok(html.indexOf('localStorage.getItem("hopealive-mode")') > 0 && html.indexOf("hopealive-mode") < html.indexOf('rel="stylesheet"'), address + ": day or night is decided before the page appears");
+    assert.ok(html.includes('rel="expect" href="#ready"') && html.indexOf('id="ready"') > html.indexOf('src="template.js"'), address + ": the top bar is there from the first picture");
   }
   const { page } = site;
   fill(site);
@@ -88,6 +125,37 @@ test("every page asks for the smooth change itself, and the menu stays until the
   assert.equal(await page.getAttribute("#bg", "aria-expanded"), "true");
   await page.evaluate(() => dispatchEvent(new Event("pagehide")));
   assert.equal(await page.getAttribute("#bg", "aria-expanded"), "false", "a visitor who comes back finds it closed");
+}));
+
+test("on a phone the WhatsApp button keeps out of the way while reading, and keeps its name", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await page.setViewportSize({ width: 390, height: 760 });
+  await site.open("programmes.html");
+  await ready(page);
+  const button = page.getByRole("link", { name: "WhatsApp", exact: true }), narrow = (yes) => page.waitForFunction((small) => (document.querySelector(".wa").offsetWidth < 60) === small, yes);
+  await narrow(false);
+  await page.evaluate(() => scrollTo({ top: 600, behavior: "instant" }));
+  await narrow(true);
+  assert.equal(await button.count(), 1);
+}));
+
+test("the 3D city rests when nobody touches the page, and wakes up again", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await page.setViewportSize({ width: 360, height: 560 });
+  await page.clock.install();
+  await page.addInitScript(() => { window.pictures = 0; const draw = WebGL2RenderingContext.prototype.drawArrays; WebGL2RenderingContext.prototype.drawArrays = function (...what) { window.pictures++; return draw.apply(this, what); }; });
+  await site.open("about.html");
+  await page.waitForFunction(() => window.pictures > 0);
+  const drawn = async () => { const before = await page.evaluate(() => pictures); await page.clock.runFor(120); return await page.evaluate(() => pictures) - before; };
+  await page.clock.fastForward(4000);
+  assert.ok(await drawn() > 0, "children walk and the kite flies");
+  await page.clock.fastForward(46_000);
+  await page.clock.runFor(100);
+  assert.equal(await drawn(), 0, "a forgotten page costs no battery");
+  await page.mouse.move(200, 300);
+  assert.ok(await drawn() > 0);
 }));
 
 test("the doors open with the keyboard, one at a time, and a closed room cannot be reached", { skip }, () => visit(async (site) => {
@@ -165,5 +233,5 @@ test("the admin page keeps its own look, and the 3D city stays lighter than a ph
   const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
   const admin = await read("admin.html");
   assert.ok(admin.includes('href="style.css"') && !admin.includes("site.css"));
-  assert.ok((await read("city.js")).length < 40_000);
+  assert.ok(gzipSync(await read("city.js")).length < 22_000);
 });

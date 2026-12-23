@@ -107,12 +107,15 @@ test("no page has a known accessibility problem", { skip }, () => visit(async (s
   supabase.tables.site_settings[0].settings = { stats: [{ n: "250", l: "children supported" }], bank: { bank: "Bank", name: "HopeAlive", number: "0123456789" }, phone: "+234 800 000 0000", whatsapp: "2348000000000", social: { Facebook: "https://facebook.com/x" } };
   supabase.tables.posts.push({ id: "1", slug: "a-post", title: "A post", excerpt: "Short text", body_html: "<p>Hello</p>", category: "News", tags: ["arts"], author: "HopeAlive", featured_image: "", published_at: "2026-12-01", is_draft: false, media: [{ type: "image", url: origin + "/hopealive-home-team.jpg", caption: "" }] });
   const axe = await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
-  for (const address of PAGES) {
-    await open(address);
-    await page.waitForFunction(() => galleryItems.length === 3);
-    await page.waitForTimeout(200);
-    await page.addScriptTag({ content: axe });
-    const problems = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }).then(({ violations }) => violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`)));
-    assert.deepEqual(problems, [], address);
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme }); // a visitor who has not used the switch gets the setting of the device
+    for (const address of PAGES) {
+      await open(address);
+      await page.waitForFunction(() => galleryItems.length === 3);
+      await page.waitForTimeout(200);
+      await page.addScriptTag({ content: axe });
+      const problems = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa"] }).then(({ violations }) => violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`)));
+      assert.deepEqual(problems, [], address + ", " + colorScheme);
+    }
   }
 }));

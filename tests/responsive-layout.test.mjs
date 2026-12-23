@@ -9,7 +9,7 @@ const admin=readFileSync(new URL('../admin.html',import.meta.url),'utf8');
 
 test('public site includes small-screen layout and safe-area handling',()=>{
  assert.match(css,/@media\s*\(max-width:\s*700px\)/);
- assert.match(css,/@media\s*\(max-width:\s*380px\)/);
+ assert.match(css,/@media\s*\(max-width:\s*400px\)/);
  assert.match(css,/env\(safe-area-inset-bottom\)/);
  assert.match(css,/grid-template-columns:\s*repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/prefers-reduced-motion:\s*reduce/);
