@@ -45,6 +45,51 @@ test("in the evening city every figure has a building with exactly that many lig
   assert.equal(await page.getAttribute("[data-stat='1']", "aria-pressed"), "false");
 }));
 
+test("from page to page the city stays: the next page starts where the visitor last saw it", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await page.addInitScript(() => { // note what each page asks of the city
+    let engine; window.asked = [];
+    Object.defineProperty(window, "HopeCity", { get: () => engine, set: (made) => { engine = { mount: (host, options) => { asked.push({ from: options.from, time: options.time }); return made.mount(host, options); } }; } });
+    addEventListener("pagereveal", (event) => { window.smooth = Boolean(event.viewTransition); });
+  });
+  const city = () => page.evaluate(() => document.querySelector(".hero .city, .top .city").city.state());
+  const arrived = (time) => page.waitForFunction((to) => { const made = document.querySelector(".hero .city, .top .city").city; return made && Math.abs(made.state().time - to) < .001; }, time);
+  await site.open("index.html");
+  await ready(page); await arrived(0);
+  assert.equal((await page.evaluate(() => asked[0])).from, null, "the first page has nothing to continue");
+  await page.waitForTimeout(300);
+  const before = await city();
+  await page.locator("nav a", { hasText: "Contact" }).first().click();
+  await page.waitForURL(/contact/); await arrived(.98);
+  const { from, time } = await page.evaluate(() => asked[0]);
+  assert.equal(time, .98);
+  assert.equal(from.time, 0, "it is still morning when the visitor arrives");
+  for (const key of ["x", "y", "unit"]) assert.ok(Math.abs(from[key] - before[key]) < 1, `${key}: ${from[key]} instead of ${before[key]}`);
+  assert.ok(await page.evaluate(() => smooth), "the browser takes over the last picture");
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".top h1")).color === "rgb(255, 246, 223)"); // light letters once it is night
+  await page.locator("nav a", { hasText: "Home" }).first().click();
+  await page.waitForURL(/index/); await arrived(0);
+  await page.waitForFunction(() => !document.body.classList.contains("is-late") && getComputedStyle(document.querySelector(".hero h1")).color === "rgb(46, 33, 22)");
+}));
+
+test("every page asks for the smooth change itself, and the menu stays until the next page is there", { skip }, () => visit(async (site) => {
+  for (const address of PAGES) {
+    const html = await readFile(new URL("../" + address.split("?")[0], import.meta.url), "utf8");
+    assert.ok(html.indexOf("@view-transition{navigation:auto}") > 0 && html.indexOf("@view-transition") < html.indexOf('rel="stylesheet"'), address + ": Chrome often reads the rule too late when it stands in a style file");
+  }
+  const { page } = site;
+  fill(site);
+  await page.setViewportSize({ width: 390, height: 760 });
+  await site.open("index.html");
+  await page.locator("#bg").click();
+  await page.evaluate(() => { document.addEventListener("click", (event) => { if (event.target.closest("#menu a")) event.preventDefault(); }); });
+  await page.locator("#menu a", { hasText: "Gallery" }).click();
+  assert.equal(await page.getAttribute("#bg", "aria-expanded"), "true");
+  await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+  assert.equal(await page.getAttribute("#bg", "aria-expanded"), "false", "a visitor who comes back finds it closed");
+}));
+
 test("the doors open with the keyboard, one at a time, and a closed room cannot be reached", { skip }, () => visit(async (site) => {
   const { page } = site;
   fill(site);

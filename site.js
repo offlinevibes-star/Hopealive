@@ -41,9 +41,8 @@ bg.addEventListener('click',()=>{
  bg.setAttribute('aria-expanded',String(open));
  menu.classList.toggle('open',open);
 });
-menu.addEventListener('click',e=>{
- if(e.target.closest('a')){menu.classList.remove('open');bg.setAttribute('aria-expanded','false')}
-});
+// After a choice the menu stays until the next page is there. A visitor who comes back finds it closed.
+addEventListener('pagehide',()=>{menu.classList.remove('open');bg.setAttribute('aria-expanded','false')});
 document.addEventListener('click',e=>{
  if(bg.getAttribute('aria-expanded')==='true'&&!e.target.closest('nav')){
   menu.classList.remove('open');bg.setAttribute('aria-expanded','false');

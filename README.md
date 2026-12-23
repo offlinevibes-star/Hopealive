@@ -33,6 +33,7 @@ The display name is separate from the original uploaded filename and Storage obj
 
 - site.css holds the colours, lettering and layout of the public pages. style.css belongs to the admin pages only.
 - template.js adds depth and movement: the doors, the evening, the wall of windows. city.js draws the 3D city. Without them, every text, photo and link is still there.
+- From page to page the city stays in place. Each page notes in the browser tab where it left the city and what time it was there, and the next page starts from that point. The rule `@view-transition` that makes the change smooth must stand in the head of every page, because Chrome often reads it too late from a style file.
 - In the evening city each impact figure from Admin → Settings has its own building, with one light for each person, community or scholarship. The number in the figure counts, so "700+" gives 700 lights. The eight largest figures get a building.
 - The photo behind each programme's door comes from the gallery category named in BEHIND in site.js.
 - The time of day at the top of each page is set in TIMES in template.js: 0 is sunrise and 1 is night.

@@ -3,7 +3,29 @@
 @font-face{font-family:Ojuju;src:url(fonts/ojuju.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:Ojuju;src:url(fonts/ojuju-dotted.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+1EA0-1EF9,U+20AB}
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
-@view-transition{navigation:auto}
+/* From page to page the texts change, and the city stays: its last picture waits until the new page has drawn its own.
+   The rule that asks for this, "@view-transition", stands in every page itself: here Chrome often reads it too late. */
+.hero .wrap{view-transition-name:home-words}
+.top .wrap{view-transition-name:words}
+.wa{view-transition-name:wa}
+::view-transition-group(city){animation:none;overflow:clip}
+::view-transition-group(words),::view-transition-group(home-words){z-index:1}
+::view-transition-group(wa){z-index:2}
+::view-transition-group(bar){z-index:3}
+::view-transition-group(menu){z-index:4}
+::view-transition-old(words),::view-transition-old(home-words){animation-duration:.14s}
+::view-transition-new(words),::view-transition-new(home-words){animation-duration:.3s;animation-delay:.08s;animation-fill-mode:both}
+::view-transition-old(city){animation:wait .9s both}
+::view-transition-new(city){animation:wait .9s both;opacity:0}
+.city-here::view-transition-old(city){animation-duration:.3s}
+::view-transition-old(city):only-child{animation:leave .3s both}
+.city-here::view-transition-new(city),::view-transition-new(city):only-child{animation:arrive .3s both;opacity:1}
+::view-transition-old(menu){animation:menu-away .55s cubic-bezier(.4,.1,.2,1) both}
+::view-transition-new(menu){animation:none;opacity:0}
+@keyframes menu-away{from{clip-path:circle(150% at calc(100% - 44px) 36px)}to{clip-path:circle(0 at calc(100% - 44px) 36px)}}
+@keyframes wait{from,to{visibility:visible}}
+@keyframes leave{to{opacity:0}}
+@keyframes arrive{from{opacity:0}}
 :root{
  --earth:#2e2116;--bark:#3c2c1c;--gold:#ffc64a;--deep:#d9952b;--pale:#ffe7a6;--cream:#fff6df;
  --morning:#dff2f8;--night:#141130;--dusk:#2b2155;
@@ -43,7 +65,8 @@ section{position:relative;padding:clamp(64px,8.5vw,116px) 0}
 .hero .btn:not(.w),.hill .btn,.give .don .btn{--face:var(--earth);--side:#9a6420;color:var(--cream)}
 
 /* ---------- Top bar ---------- */
-header{position:sticky;top:0;z-index:40;height:var(--bar);margin-bottom:calc(var(--bar)*-1);view-transition-name:bar;transition:background .3s,color .3s,box-shadow .3s}
+header{position:sticky;top:0;z-index:40;height:var(--bar);margin-bottom:calc(var(--bar)*-1);view-transition-name:bar;transition:background .3s,box-shadow .3s}
+.city-here header{transition:background .3s,color .2s,box-shadow .3s}
 header.stuck{background:#fff;box-shadow:0 1px 0 #2e211622}
 nav{height:var(--bar);display:flex;align-items:center;justify-content:space-between;gap:20px}
 .logo{display:flex;align-items:center;gap:11px;text-decoration:none;font:700 20px/1 var(--title);letter-spacing:-.01em}
@@ -61,20 +84,23 @@ body:has(#menu.open){overflow:hidden}
 #bg[aria-expanded=true]::after{height:3px;border-width:3px 0 0;transform:rotate(180deg)}
 
 /* ---------- The 3D city, and the sky and hill that are there before it ---------- */
-.city{position:absolute;inset:0;overflow:hidden;touch-action:pan-y;cursor:grab;background:linear-gradient(#8fd0ec,#d3eef6 45%,#fff0cd 78%);view-transition-name:city}
-.city::before{content:"";position:absolute;left:50%;top:73%;width:max(190%,1900px);aspect-ratio:2.4/1;transform:translateX(-38%);border-radius:50%;background:var(--ground)}
+.city{position:absolute;inset:0;overflow:hidden;touch-action:pan-y;cursor:grab;container-type:size;background:linear-gradient(#8fd0ec,#d3eef6 45%,#fff0cd 78%);view-transition-name:city}
+.city::before{content:"";position:absolute;left:71%;top:71.2%;width:200%;width:calc(742cqh - 976px);aspect-ratio:.848;transform:translateX(-50%);border-radius:50%;background:var(--ground)}
 .city canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}
 .city-on canvas{opacity:1}
+@media(min-width:861px){.hero .city::before{left:74%}}
+.city-now canvas{opacity:1;transition:none}
 .city:active{cursor:grabbing}
-.city.flat::after{content:"";position:absolute;left:75%;top:73%;width:min(44%,640px);aspect-ratio:905/630;transform:translate(-47.7%,-89%);background:url(city.webp) bottom/contain no-repeat}
+.city.flat::after{content:"";position:absolute;left:75%;top:73%;width:min(42%,600px);aspect-ratio:905/630;transform:translate(-47.7%,-89%);background:url(city.webp) bottom/contain no-repeat}
 @media(min-width:861px){.top .city.flat::after{width:min(29%,300px)}}
+@media(min-width:1200px){.hero .city.flat::after{left:78%}}
 .late .city{background:linear-gradient(var(--night),var(--dusk) 60%,#4a2f5e)}
 .late .city.flat::after,.evening .city.flat::after{filter:brightness(.55) saturate(.8)}
-.turn-hint{position:absolute;right:clamp(20px,4vw,40px);bottom:20px;z-index:1;padding:6px 12px;border-radius:2px;background:#fff6dfd9;font-size:15px;font-weight:600;pointer-events:none;transition:opacity .4s}
+.turn-hint{color:var(--earth);position:absolute;right:clamp(20px,4vw,40px);bottom:20px;z-index:1;padding:6px 12px;border-radius:2px;background:#fff6dfd9;font-size:15px;font-weight:600;pointer-events:none;transition:opacity .4s}
 .city-turned .turn-hint{opacity:0}
 
 /* ---------- Home: morning ---------- */
-.hero{padding:0;min-height:clamp(540px,72svh,740px);display:grid;align-items:center;overflow:clip}
+.hero{padding:0;background:var(--ground);min-height:clamp(540px,72svh,740px);display:grid;align-items:center;overflow:clip}
 .hero .wrap{position:relative;z-index:1;width:100%;padding-top:var(--bar);padding-bottom:7%;pointer-events:none}
 .hero h1{max-width:12.4em;font-size:clamp(35px,4.5vw,70px);white-space:normal}
 .hero h1 span{display:block}
@@ -188,7 +214,8 @@ footer p{margin-top:5px}
 .top .wrap{position:relative;z-index:1;pointer-events:none}
 .top h1{height:var(--tall);display:grid;align-content:center;max-width:9.4em;padding:var(--bar) 0 30px}
 .top .lead{margin:0;padding:10px 0 60px;max-width:70ch;pointer-events:auto}
-.top.late{--ground:#463121;color:var(--cream)}
+.city-here .hero,.city-here .top{transition:color .2s}
+.hero.late,.top.late{--ground:#463121;color:var(--cream)}
 
 /* ---------- Lists, people, donations, forms ---------- */
 .led{margin:40px 0 0;border-top:3px solid var(--gold)}
@@ -335,7 +362,7 @@ a.tag:hover{background:var(--gold)}
 }
 @media(max-width:960px){
  #bg{display:flex}
- nav ul{position:fixed;inset:0;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;max-height:100dvh;overflow-y:auto;padding:88px clamp(24px,8vw,64px) calc(32px + env(safe-area-inset-bottom));background:var(--gold);color:var(--earth);clip-path:circle(0 at calc(100% - 44px) 36px);visibility:hidden;transition:clip-path .5s cubic-bezier(.4,.1,.2,1),visibility 0s .5s}
+ nav ul{position:fixed;inset:0;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;max-height:100dvh;overflow-y:auto;padding:88px clamp(24px,8vw,64px) calc(32px + env(safe-area-inset-bottom));background:var(--gold);color:var(--earth);clip-path:circle(0 at calc(100% - 44px) 36px);visibility:hidden;transition:clip-path .5s cubic-bezier(.4,.1,.2,1),visibility 0s .5s;view-transition-name:menu}
  nav ul.open{clip-path:circle(150% at calc(100% - 44px) 36px);visibility:visible;transition:clip-path .6s cubic-bezier(.4,.1,.2,1)}
  nav li a:not(.btn){display:inline-block;font:700 clamp(28px,8vw,40px)/1.1 var(--title);padding:8px 0;background-position:0 calc(100% - 3px)}
  nav li .btn,.is-late header:not(.stuck) nav li .btn{margin-top:16px;--face:var(--earth);--side:#9a6420;color:var(--cream)}
@@ -352,7 +379,7 @@ a.tag:hover{background:var(--gold)}
  .top{--tall:480px}
  .top h1{align-content:start;padding-top:calc(var(--bar) + 18px)}
  .city.flat::after{left:48%;top:75%;width:66%;height:auto}
- .city::before{top:75%;transform:translateX(-50%)}
+ .city::before{left:47%;top:74%;width:1640px}
  .mission{grid-template-columns:minmax(0,1fr)}
  .evening{display:block;min-height:0;background:linear-gradient(var(--air) 50%,var(--ground) 50%)}
  .evening .head{padding-top:72px;padding-bottom:4px;background:var(--air)}

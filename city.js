@@ -8,6 +8,8 @@
 //   "bare: 5" leaves out the trees further left than 5 steps, where text stands.
 //   "standing: true" skips the moment in which the towers rise.
 //   city.focus(2)         look at one building (its place in "numbers"), or null for the whole city
+//   city.state()          where the city stands on the screen and what time it is there, for the next page
+//   city.comeFrom(state)  start from there and move to this page's own place and time
 //
 // It returns null when the browser cannot show 3D. The page then keeps the still picture behind it.
 (() => {
@@ -26,11 +28,14 @@ const DAY = [
   { at: .75, top: "#3c2c6b", middle: "#c2557a", low: "#ffa354", sun: "#fff0c9", glow: "#ff8f45", lit: "#f6a14f", shade: "#7d4732", roof: "#ffbd6b", ground: "#b96b31", shadow: "#6f3f2a", glass: "#3c2434", leaf: "#7a6a35", leafShade: "#3c3a30", zinc: "#a4452b", zincShade: "#5b2a24", right: 5.6, up: 1.5, height: .2, shine: 1 },
   { at: 1, top: "#141130", middle: "#2b2155", low: "#61385a", sun: "#ffb469", glow: "#8a4a5c", lit: "#7e5636", shade: "#3a273d", roof: "#8d6643", ground: "#463121", shadow: "#30221a", glass: "#231a2f", leaf: "#3f4a35", leafShade: "#262c2a", zinc: "#5b2f28", zincShade: "#33202a", right: 5.8, up: -4.5, height: .16, shine: .5 },
 ];
+const DAWN = 1.3; // after the night the sun rises again: from 1 to 1.3 the night turns into the next morning
+DAY.push({ ...DAY[0], at: DAWN });
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 for (const hour of DAY) for (const key in hour) if (typeof hour[key] === "string") hour[key] = rgb(hour[key]);
+const css = (color) => "rgb(" + color.map((v) => Math.round(v * 255)).join(" ") + ")";
 const mix = (a, b, t) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t;
-function hourAt(time) {
-  const next = Math.max(1, DAY.findIndex((hour) => hour.at >= time)), a = DAY[next - 1], b = DAY[next];
+function hourAt(at) {
+  const time = at % DAWN, next = Math.max(1, DAY.findIndex((hour) => hour.at >= time)), a = DAY[next - 1], b = DAY[next];
   const t = Math.min(1, Math.max(0, (time - a.at) / (b.at - a.at))), hour = {};
   for (const key in a) hour[key] = mix(a[key], b[key], t);
   return hour;
@@ -200,14 +205,28 @@ function mount(host, options = {}) {
   // Everything that can change, with the value it is moving to.
   const still = calm(), standing = still || options.standing, seen = new Float32Array(16).fill(1), rise = new Float32Array(16).fill(standing ? 1 : 0), on = new Float32Array(16), tall = new Float32Array(16), base = new Float32Array(16);
   buildings.forEach((b, i) => { tall[i] = b.height + b.width; base[i] = b.base; });
-  let time = options.time || 0, lights = options.lights || 0, focus = null, focusAmount = 0, focusAt = [0, 0, 0], turn = 0, turnTo = 0, lean = 0, leanTo = 0, spin = 0, scroll = 0, started = 0, running = 0, visible = false, last = 0, view = null, dead = false;
+  let time = options.time || 0, lights = options.lights || 0, focus = null, focusAmount = 0, focusAt = [0, 0, 0], turn = 0, turnTo = 0, lean = 0, leanTo = 0, spin = 0, scroll = 0, started = 0, running = 0, visible = false, last = 0, view = null, dead = false, ground = "", air = [];
   const moves = new Set(); // running changes: each is called with the time and says whether it is finished
   const change = (from, to, length, set) => { if (still || !length) { set(to); wake(); return; } const begin = performance.now(); const move = (now) => { const t = Math.min(1, (now - begin) / length); set(from + (to - from) * (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)); return t >= 1; }; move.kind = set.name; for (const other of moves) if (other.kind && other.kind === set.name) moves.delete(other); moves.add(move); wake(); };
   let size = [1, 1, 1];
   const measure = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; const sharp = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / (w * h))); size = [w, h, sharp]; canvas.width = Math.round(w * sharp); canvas.height = Math.round(h * sharp); wake(); };
 
-  // The visitor's text keeps its room: on a wide screen the city stands beside it, on a narrow one below it.
+  // On the way from page to page the city stays: it starts where the visitor last saw it.
+  let start = null, settled = 1;
+  const setTime = function time_(v) { time = v; if (options.onTime) options.onTime(v % DAWN); }, setLights = function lights_(v) { lights = v; if (options.onLights) options.onLights(v); };
+  function comeFrom(note) {
+    const box = host.getBoundingClientRect(), to = options.time || 0;
+    if (note.unit) { start = { x: note.x - box.left, y: note.y - box.top, unit: note.unit }; turn = note.turn; settled = 0; change(0, 1, 1200, function settle_(v) { settled = v; }); }
+    time = note.time; lights = note.lights;
+    change(note.time, to + (note.time > .7 && to < .7 ? DAWN : 0), 1700, setTime); change(note.lights, options.lights || 0, 1700, setLights);
+  }
   function frame(w, h) {
+    const own = ownFrame(w, h); if (settled >= 1) return own;
+    return { x: mix(start.x / w * 2 - 1, own.x, settled), y: mix(1 - start.y / h * 2, own.y, settled), unit: mix(start.unit, own.unit, settled) };
+  }
+
+  // The visitor's text keeps its room: on a wide screen the city stands beside it, on a narrow one below it.
+  function ownFrame(w, h) {
     const beside = options.beside !== undefined ? options.beside : w > 860, top = options.top ? options.top() : beside ? 84 : 24, y = beside ? -.46 : -.5, stand = (1 - y) / 2 * h;
     const unit = Math.max(10, Math.min((stand - top) / highest, beside ? w * .043 : w * .08)); // pixels for one step
     const clear = options.clear ? options.clear() : 0; // where the text ends: the towers stand to the right of it
@@ -230,7 +249,7 @@ function mount(host, options = {}) {
     place(shade); gl.uniformMatrix4fv(shade.at.uView, false, sunView); gl.bindVertexArray(solidArray); gl.drawArrays(gl.TRIANGLES, 0, made.casters);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    const night = Math.min(1, Math.max(0, (time - .55) / .4)), whole = [canvas.width, canvas.height];
+    const clock = time % DAWN, night = clock > 1 ? 1 - (clock - 1) / (DAWN - 1) : Math.min(1, Math.max(0, (clock - .55) / .4)), whole = [canvas.width, canvas.height];
     place(solid); gl.uniformMatrix4fv(solid.at.uView, false, view); gl.uniformMatrix4fv(solid.at.uLight, false, sunView); gl.uniform3fv(solid.at.uSun, sun);
     for (const [name, value] of [["uLit", hour.lit], ["uShade", hour.shade], ["uRoof", hour.roof], ["uGround", hour.ground], ["uShadow", hour.shadow], ["uLeaf", hour.leaf], ["uLeafShade", hour.leafShade], ["uLow", hour.low], ["uZinc", hour.zinc], ["uZincShade", hour.zincShade]]) gl.uniform3fv(solid.at[name], value);
     gl.uniform2fv(solid.at.uSize, whole); gl.uniform1i(solid.at.uMap, 0); gl.bindVertexArray(solidArray); gl.drawArrays(gl.TRIANGLES, 0, made.solid.length / 8);
@@ -245,8 +264,7 @@ function mount(host, options = {}) {
     if (night > 0 && lights > 0) { // the soft light around each lit window
       gl.useProgram(glass.p); gl.uniform1f(glass.at.uHalo, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.bindVertexArray(windowArray); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, made.windows.length / 9); gl.depthMask(true);
     }
-    const css = (c) => "rgb(" + c.map((v) => Math.round(v * 255)).join(" ") + ")";
-    (host.parentElement || host).style.setProperty("--ground", css(hour.ground));
+    ground = css(hour.ground); air = [hour.top, hour.middle, hour.low]; (host.parentElement || host).style.setProperty("--ground", ground);
   }
 
   const spring = (value, to, dt, speed) => value + (to - value) * (1 - Math.exp(-dt * speed));
@@ -261,7 +279,7 @@ function mount(host, options = {}) {
     buildings.forEach((b, i) => { on[i] = lights; const to = focus === null || focus === b.index ? 1 : .16; seen[i] = still ? to : spring(seen[i], to, dt, 6); if (Math.abs(seen[i] - to) > .004) busy = true; });
     if (still) { turn = turnTo; lean = leanTo; focusAmount = focus === null ? 0 : 1; }
     if (Math.abs(before[0] - turn) + Math.abs(before[1] - lean) + Math.abs(before[2] - focusAmount) > .0004 || Math.abs(spin) > .01) busy = true;
-    draw(now); if (!canvas.isConnected) { host.append(canvas); requestAnimationFrame(() => host.classList.add("city-on")); }
+    draw(now); if (!canvas.isConnected) { host.append(canvas); if (options.onDraw) options.onDraw(); requestAnimationFrame(() => host.classList.add("city-on")); }
     if (busy) wake();
   }
   const wake = () => { if (!running && visible && !dead) { running = requestAnimationFrame(tick); } };
@@ -293,13 +311,18 @@ function mount(host, options = {}) {
   new ResizeObserver(measure).observe(host);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; last = performance.now(); wake(); }, { rootMargin: "80px" }).observe(host);
   if (options.followScroll && !still) addEventListener("scroll", () => { const box = host.getBoundingClientRect(); if (box.bottom > 0) { scroll = Math.min(1, Math.max(0, -box.top / box.height)); wake(); } }, { passive: true });
-  measure();
+  measure(); if (options.from) comeFrom(options.from);
   return {
     canvas, perLight: city.perLight, lit: buildings.map(({ index, lights: windows }) => ({ index, windows })),
-    time(to, length) { change(time, to, length, function time_(v) { time = v; }); },
-    lights(to, length) { change(lights, to, length, function lights_(v) { lights = v; if (options.onLights) options.onLights(v); }); },
+    time(to, length) { change(time, to, length, setTime); },
+    lights(to, length) { change(lights, to, length, setLights); },
     focus(index) { const b = buildings.find((item) => item.index === index); if (b) focusAt = [b.x, 0, b.z]; focus = b ? index : null; wake(); },
     get focused() { return focus; },
+    comeFrom,
+    state() {
+      const box = host.getBoundingClientRect(), now = frame(box.width, box.height), [top, middle, low] = air.map(css), note = { time: time % DAWN, lights, turn, ground, sky: `linear-gradient(${top},${middle} 45%,${low} 78%)` };
+      return box.bottom < 60 ? note : { ...note, x: box.left + (1 + now.x) / 2 * box.width, y: box.top + (1 - now.y) / 2 * box.height, unit: now.unit };
+    },
   };
 }
 window.HopeCity = { mount };

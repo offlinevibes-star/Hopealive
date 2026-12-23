@@ -27,8 +27,6 @@ async function build(host, options) {
   if (!city) host.classList.add("flat"); // the still picture takes its place
   return city;
 }
-// The towers rise once. On the way from page to page they stay.
-const standing = document.referrer.startsWith(location.origin);
 // On a narrow screen the city stands below the title, however long the title is.
 const below = (title, host) => () => {
   if (innerWidth > 860) return 96;
@@ -37,15 +35,32 @@ const below = (title, host) => () => {
 };
 // On a wide screen it stands beside the title, and never behind it.
 const beside = (title, host) => () => { const text = document.createRange(); text.selectNodeContents(title); return text.getBoundingClientRect().right - host.getBoundingClientRect().left; };
+// The towers rise once. On the way from page to page they stay: every page notes how it left the city,
+// and the next one starts from there, moves the city to its own place and lets the day go on.
+const NOTE = "hopealive-city", root = document.documentElement;
+let city = null; // the one at the top of this page
+const remember = () => { if (city) try { sessionStorage.setItem(NOTE, JSON.stringify({ at: Date.now(), ...city.state() })); } catch { /* the next page then starts by itself */ } };
+const recall = () => { try { const note = JSON.parse(sessionStorage.getItem(NOTE)); return note && Date.now() - note.at < 10000 && Number.isFinite(note.time) ? note : null; } catch { return null; } };
+addEventListener("pageswap", remember); addEventListener("pagehide", remember);
+addEventListener("pageshow", (event) => { const note = event.persisted && recall(); if (note && city) city.comeFrom(note); });
+const from = still ? null : recall(), standing = Boolean(from) || document.referrer.startsWith(location.origin);
+// While one page changes into the next, the last picture of the city waits (site.css) until the new one is drawn.
+const changing = () => root.getAnimations({ subtree: true }).some((animation) => String(animation.effect.pseudoElement).startsWith("::view-transition"));
+function first(section, host, title, options) {
+  const dusk = (now) => { const dark = now > .6 && now < 1.15; section.classList.toggle("late", dark); document.body.classList.toggle("is-late", dark); };
+  dusk(from ? from.time : options.time); if (from) { section.style.setProperty("--ground", from.ground); host.style.background = from.sky; }
+  return build(host, { ...options, standing, from, followScroll: true, top: below(title, host), clear: beside(title, host), onTime: dusk, onDraw: () => { if (changing()) host.classList.add("city-now"); root.classList.add("city-here"); } }).then((made) => {
+    city = made; if (city) return host.city = city;
+    dusk(options.time); section.style.removeProperty("--ground"); host.style.background = ""; root.classList.add("city-here");
+  });
+}
 const hero = one(".hero .city"), top = one(".top");
 if (hero) {
   const hint = document.createElement("span"); hint.className = "turn-hint"; hint.setAttribute("aria-hidden", "true"); hint.textContent = "Drag to turn the city";
-  build(hero, { time: 0, standing, followScroll: true, top: below(one(".hero h1"), hero), clear: beside(one(".hero h1"), hero) }).then((city) => { if (city && !still) hero.append(hint); });
+  first(one(".hero"), hero, one(".hero h1"), { time: 0 }).then((made) => { if (made && !still) hero.append(hint); });
 }
 if (top) {
-  const host = document.createElement("div"); host.className = "city"; top.prepend(host);
-  if (time > .6) { top.classList.add("late"); document.body.classList.add("is-late"); }
-  build(host, { time, standing, lights: time > .6 ? 1 : 0, followScroll: true, top: below(one("h1", top), host), clear: beside(one("h1", top), host) });
+  first(top, one(".city", top), one("h1", top), { time, lights: time > .6 ? 1 : 0 });
 }
 
 // ---------- Evening: the sun goes down and one light comes on for each of them ----------
