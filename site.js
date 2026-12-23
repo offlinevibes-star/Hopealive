@@ -312,11 +312,12 @@ const ICON=Object.fromEntries(Object.entries({
  Phone:'<path d="M6 3h3.5l1.7 4.6-2.3 1.7a12 12 0 0 0 5.8 5.8l1.7-2.3L21 14.5V18a3 3 0 0 1-3.3 3A16 16 0 0 1 3 6.3 3 3 0 0 1 6 3z"/>',WhatsApp:'<path d="M12 3.5a8.5 8.5 0 0 0-7.3 12.8L3.5 20.5l4.3-1.2A8.5 8.5 0 1 0 12 3.5z"/><path d="M8.5 10.5h7M8.5 13.8h4.5"/>',
  'Follow us':'<circle cx="6" cy="12" r="2.6"/><circle cx="17.5" cy="5.8" r="2.6"/><circle cx="17.5" cy="18.2" r="2.6"/><path d="m8.3 10.8 6.9-3.8M8.3 13.2l6.9 3.8"/>'
 }).map(([name,lines])=>[name,`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${lines}</svg>`]));
-if(C.whatsapp)B.insertAdjacentHTML('beforeend',`<a class="wa" href="https://wa.me/${C.whatsapp}" target="_blank" rel="noopener">${ICON.WhatsApp}<b><span>Chat on </span>WhatsApp</b></a>`);
+const WA=String(C.whatsapp||'').replace(/\D/g,''); // WhatsApp wants the number in digits only, without "+" or spaces
+if(WA)B.insertAdjacentHTML('beforeend',`<a class="wa" href="https://wa.me/${WA}" target="_blank" rel="noopener">${ICON.WhatsApp}<b><span>Chat on </span>WhatsApp</b></a>`);
 document.querySelectorAll('[data-m]').forEach(a=>a.href=`mailto:${C.email}?subject=${encodeURIComponent(a.dataset.m)}`);
 const L=[['Email',`<a href="mailto:${C.email}">${C.email.replace('@','@<wbr>')}</a>`],['Address','No 8, Umuozuo Street, Aba, Abia State, Nigeria']];
 if(C.phone)L.push(['Phone',`<a href="tel:${C.phone.replace(/\s/g,'')}">${C.phone}</a>`]);
-if(C.whatsapp)L.push(['WhatsApp',`<a href="https://wa.me/${C.whatsapp}">Message us</a>`]);
+if(WA)L.push(['WhatsApp',`<a href="https://wa.me/${WA}">Message us</a>`]);
 const S=Object.entries(C.social).filter(([,u])=>u);
 if(S.length)L.push(['Follow us',S.map(([k,u])=>`<a href="${u}" target="_blank" rel="noopener">${k}</a>`).join(', ')]);
 set('#details',L.map(([k,v])=>`<p>${ICON[k]}<b>${k}</b><br>${v}</p>`).join(''));

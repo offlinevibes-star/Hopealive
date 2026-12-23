@@ -131,6 +131,7 @@ test("every page asks for the smooth change itself, and the menu stays until the
 test("on a phone the WhatsApp button keeps out of the way while reading, and keeps its name", { skip }, () => visit(async (site) => {
   const { page } = site;
   fill(site);
+  site.supabase.tables.site_settings[0].settings.whatsapp = "+234 800 000-0000";
   await page.setViewportSize({ width: 390, height: 760 });
   await site.open("programmes.html");
   await ready(page);
@@ -139,6 +140,7 @@ test("on a phone the WhatsApp button keeps out of the way while reading, and kee
   await page.evaluate(() => scrollTo({ top: 600, behavior: "instant" }));
   await narrow(true);
   assert.equal(await button.count(), 1);
+  assert.equal(await button.getAttribute("href"), "https://wa.me/2348000000000", "WhatsApp does not accept a + or spaces");
 }));
 
 test("the 3D city rests when nobody touches the page, and wakes up again", { skip }, () => visit(async (site) => {
