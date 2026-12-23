@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const site = read("../site.js");
 const admin = read("../admin.html");
 const galleryPage = read("../gallery.html");
-const styles = read("../style.css");
+const styles = read("../site.css");
 const contact = read("../contact.html");
 const importer = read("../supabase-migrate.html");
 const migration = read("../supabase/migrations/003_security_reliability.sql");

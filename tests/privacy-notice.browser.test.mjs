@@ -7,7 +7,9 @@ const visit = async (run) => { const site = await openSite(); try { await run(si
 const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "contact.html", "get-involved.html", "privacy.html"];
 // The outside addresses the public pages use, and the company the notice names for each. Supabase and GitHub
 // are always there: they keep the data and the pages, and are replaced by this computer during the tests.
-const COMPANIES = { "fonts.googleapis.com": "Google", "fonts.gstatic.com": "Google", "cdn.jsdelivr.net": "jsDelivr", "challenges.cloudflare.com": "Cloudflare" };
+// What the browser may keep, as the notice says: light or dark, and how the picture at the top stood.
+const NOTES = ["hopealive-mode", "hopealive-city"];
+const COMPANIES = { "cdn.jsdelivr.net": "jsDelivr", "challenges.cloudflare.com": "Cloudflare" };
 
 test("every page links to the privacy notice, and the contact form does so before the Send button", { skip }, () => visit(async ({ page, open }) => {
   for (const address of PAGES) {
@@ -21,7 +23,7 @@ test("every page links to the privacy notice, and the contact form does so befor
   }));
 }));
 
-test("the notice names every company the pages contact, and the pages themselves save nothing in the browser", { skip }, () => visit(async ({ supabase, page, open, origin }) => {
+test("the notice names every company the pages contact, and the browser keeps only the two notes it speaks of", { skip }, () => visit(async ({ supabase, page, open, origin }) => {
   supabase.tables.site_settings[0].settings = { turnstileSiteKey: "key", whatsapp: "2348000000000" };
   supabase.tables.media_assets.push({ id: "1", display_name: "Sports day", caption: "", alt_text: "", category: "Education", media_type: "image", public_url: origin + "/hopealive-home-team.jpg", is_published: true });
   const hosts = new Set();
@@ -30,14 +32,17 @@ test("the notice names every company the pages contact, and the pages themselves
     await open(address);
     await page.waitForFunction(() => galleryItems.length === 1);
     await page.waitForLoadState("networkidle");
+    if (address === PAGES[0]) await page.locator(".daynight").click();
     const saved = await page.evaluate(async () => [document.cookie, ...Object.keys(localStorage), ...Object.keys(sessionStorage), ...(await indexedDB.databases()).map(({ name }) => name)].filter(Boolean));
-    assert.deepEqual(saved, [], address);
+    assert.ok(saved.includes(NOTES[0]), "the choice of light or dark");
+    assert.deepEqual(saved.filter((name) => !NOTES.includes(name)), [], address);
   }
   assert.deepEqual(await page.context().cookies(), []);
   assert.ok(hosts.has("challenges.cloudflare.com"), "the human check on the contact page is part of this test");
   const named = await page.locator("#companies dt").allTextContents(); // the last page visited is the notice
   assert.deepEqual([...hosts].filter((host) => !named.includes(COMPANIES[host])), [], "add these to the privacy notice and to COMPANIES");
   assert.ok(named.includes("Supabase") && named.includes("GitHub"));
+  assert.match(await page.locator("main").innerText(), /two small notes .*light or dark/);
 }));
 
 test("the notice shows the address from the website settings, and is marked as a draft while questions are open", { skip }, () => visit(async ({ supabase, page, open }) => {

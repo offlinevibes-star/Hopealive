@@ -23,7 +23,8 @@ try { ({ chromium } = await import("playwright-core")); } catch { /* handled bel
 if (!chromium && process.env.CI) throw new Error("The browser tests must run in CI. Run npm ci first.");
 export const skip = chromium ? false : "run npm ci first to include the browser tests";
 
-export async function openSite() {
+// "city: true" draws the 3D city, for the tests that look at it. The others get the still picture, as visitors without a graphics chip do.
+export async function openSite({ city = false } = {}) {
   const supabase = new FakeSupabase();
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, "http://127.0.0.1");
@@ -47,9 +48,13 @@ export async function openSite() {
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const origin = "http://127.0.0.1:" + server.address().port;
-  const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox", "--disable-background-networking", "--disable-component-update"] });
+  const browser = await chromium.launch({ channel: "chrome", args: ["--no-sandbox", "--disable-background-networking", "--disable-component-update", "--enable-unsafe-swiftshader"] });
   const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-  context.setDefaultTimeout(15000);
+  context.setDefaultTimeout(city ? 30000 : 15000);
+  await context.addInitScript((city) => {
+    const own = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, options) { return kind !== "webgl2" ? own.call(this, kind, options) : city ? own.call(this, kind, { ...options, failIfMajorPerformanceCaveat: false }) : null; };
+  }, city);
   const outside = new Map();
   await context.route((url) => url.origin !== origin, async (route) => {
     const address = route.request().url();
