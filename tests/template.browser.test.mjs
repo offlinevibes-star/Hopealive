@@ -277,6 +277,18 @@ test("a trustee's photo that cannot be shown gives way to the initials", { skip 
   assert.equal(await page.locator("#crew .av img").evaluate(async (img) => { await img.decode(); return img.alt; }), "Ben Eze");
 }));
 
+test("a shared link shows a title, a text and a picture", async () => {
+  const picture = await readFile(new URL("../share.jpg", import.meta.url));
+  assert.ok(picture.length < 300_000, "WhatsApp leaves out large pictures");
+  const seen = new Set();
+  for (const address of PAGES) {
+    const html = await readFile(new URL("../" + address.split("?")[0], import.meta.url), "utf8"), said = (name) => html.match(new RegExp(`<meta property="og:${name}" content="([^"]+)">`))?.[1];
+    assert.equal(said("image"), "https://offlinevibes-star.github.io/Hopealive/share.jpg", address + ": the full address, because other websites read it");
+    assert.ok(said("title") && said("description") && said("image:alt"), address);
+    assert.ok(!seen.has(said("title")), address + " has a title of its own"); seen.add(said("title"));
+  }
+});
+
 test("the admin page keeps its own look, and the 3D city stays lighter than a photo", async () => {
   const admin = await read("admin.html");
   assert.ok(admin.includes('href="style.css"') && !admin.includes("site.css"));
