@@ -313,6 +313,16 @@ footer p{margin-top:6px}
 
 /* ---------- Lists, people, donations, forms ---------- */
 /* Trust stands on four pillars. */
+/* A long text to read: the privacy notice */
+.notice{padding:clamp(48px,5.4vw,84px) 0}
+.notice h2{font-size:clamp(28px,3.1vw,44px)}
+.notice .wrap>p:not(.draft){margin-top:18px;max-width:44em}
+.notice .wrap>p:not(.draft)+h2{margin-top:clamp(40px,4.4vw,64px)}
+.notice ul{margin:22px 0 0;padding-left:22px;display:grid;gap:10px;max-width:44em}
+.facts{margin:clamp(26px,3vw,42px) 0 0;max-width:62em;border-bottom:1px solid var(--line)}
+.facts div{display:grid;grid-template-columns:minmax(0,16em) minmax(0,1fr);gap:6px clamp(20px,3.4vw,52px);padding:22px 0;border-top:1px solid var(--line)}
+.facts dt{font-weight:600;line-height:1.35}
+.facts dd{margin:0}
 .led{position:relative;margin:clamp(120px,13vw,190px) 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 clamp(14px,1.8vw,26px)}
 .led::before{content:"";position:absolute;left:-1.4%;right:-1.4%;bottom:calc(100% + 16px);height:clamp(60px,7.4vw,108px);background:linear-gradient(90deg,var(--deep) 50%,var(--gold) 50%);clip-path:polygon(50% 0,100% 100%,0 100%)}
 .led::after{content:"";position:absolute;left:-1.4%;right:-1.4%;bottom:100%;height:16px;background:var(--pale)}
@@ -517,6 +527,7 @@ a.tag:hover{background:var(--pale)}
  .crew,.give,.give .don{grid-template-columns:minmax(0,1fr)}
  .give .don{border-radius:28px}
  .gal{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .facts div{grid-template-columns:minmax(0,1fr)}
  .gallery-showcase{aspect-ratio:auto;height:min(82vw,460px);min-height:290px}
 }
 @media(max-width:700px){

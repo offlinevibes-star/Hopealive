@@ -7,7 +7,7 @@ import { openSite, skip } from "./helpers/browser.mjs";
 
 const visit = async (run, how) => { const site = await openSite(how); try { await run(site); } finally { await site.close(); } };
 const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
-const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "post.html?p=a-post", "contact.html", "get-involved.html"];
+const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "post.html?p=a-post", "contact.html", "get-involved.html", "privacy.html"];
 const STATS = [{ n: "700+ ", l: "girls reached" }, { n: "200+", l: "students supported" }, { n: "7", l: "communities" }, { n: "5", l: "scholarships" }];
 const fill = ({ supabase, origin }) => {
   supabase.tables.site_settings[0].settings = { stats: STATS, whatsapp: "2348000000000", phone: "+234 800 000 0000", bank: { bank: "Bank", name: "HopeAlive", number: "0123456789" } };
