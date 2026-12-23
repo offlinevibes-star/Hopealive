@@ -18,7 +18,7 @@ New uploads are private unless “Publish to the public Gallery now” is ticked
 
 In **Admin → Media library**, each image and video exposes:
 - **Display name**: editable, required, max 180 characters; shown as the human-readable title in the media library and public Gallery.
-- **Original filename**: the upload filename, retained as immutable source metadata. It is not shown on the website, but it can still be read through the public API for published media, so avoid names of people in file names.
+- **Original filename**: the upload filename, retained as immutable source metadata. It is not shown on the website. Once migration 011 has been applied, only administrators can read it. Until then, anyone can read it through the public API for published media, so avoid names of people in file names.
 - **Alt text**: editable, max 500 characters; used as the public image's alternative text.
 - **Caption**: editable, max 1,000 characters.
 - **Storage path**: the immutable object path used by existing URLs and playback.
@@ -26,9 +26,13 @@ In **Admin → Media library**, each image and video exposes:
 
 A display-name edit does not rename the physical Storage object. This is deliberate: a Storage move and database update are not one atomic transaction, and physical renaming could break links held in posts, settings or external pages. Changing a display name therefore preserves image URLs, video playback, references and file extensions.
 
+## Photos of trustees and the homepage photo
+
+These are uploaded in Admin → Settings with the button “Upload a photo” and appear on the website after “Save changes”. They are cleaned like every other photo and lie in the folders trustees/ and homepage/ of the public bucket. They are not part of the Gallery. When a photo is replaced or removed and the change is saved, the old file is deleted from Storage.
+
 ## Large-library browsing
 
-The media library requests 24 metadata records per page, with server-side search by display name, image/video filters, public/private visibility filters and sorting by upload date or name. Private-media signed preview URLs are generated only for private files on the current page, not for the entire library. Image previews are lazy-loaded and video previews do not preload their media data.
+The media library requests 24 metadata records per page, with server-side search by display name and original filename, image/video filters, public/private visibility filters and sorting by upload date or name. Private-media signed preview URLs are generated only for private files on the current page, not for the entire library. Image previews are lazy-loaded and video previews do not preload their media data.
 
 The query uses the media_assets metadata table. Missing private objects, inaccessible signed URLs or missing public URLs show a non-destructive unavailable-preview state; they do not hide the metadata record.
 
@@ -60,7 +64,7 @@ The reference scan searches the full serialized post rows (including the JSON at
 
 ## Operational requirements
 
-1. Apply migrations 001–010 in order in a reviewed maintenance window.
+1. Apply migrations 001–011 in order in a reviewed maintenance window. Migration 011 must wait for the website version it needs; see SUPABASE_SETUP.md.
 2. Deploy admin-media with JWT verification enabled (the function independently checks the signed-in user's identity and admin allow-list membership before using the service role).
 3. Confirm the function's Supabase environment has its standard URL, anon key and service-role key configured. Never expose the service-role key in browser code. Privileged media RPCs are executable only by service_role; the Edge Function passes the UUID of the admin it has just verified.
 4. Exercise upload, metadata edits, visibility moves, delete-in-use rejection, transient Storage failure and cleanup retry in an isolated Supabase project before production rollout.

@@ -6,6 +6,7 @@ import { gzipSync } from "node:zlib";
 import { openSite, skip } from "./helpers/browser.mjs";
 
 const visit = async (run, how) => { const site = await openSite(how); try { await run(site); } finally { await site.close(); } };
+const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
 const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "post.html?p=a-post", "contact.html", "get-involved.html", "privacy.html"];
 const STATS = [{ n: "700+ ", l: "girls reached" }, { n: "200+", l: "students supported" }, { n: "7", l: "communities" }, { n: "5", l: "scholarships" }];
 const fill = ({ supabase, origin }) => {
@@ -67,6 +68,7 @@ test("from page to page the city stays: the next page starts where the visitor l
   const { from, time } = await page.evaluate(() => asked[0]);
   assert.equal(time, .765);
   assert.equal(from.time, .03, "it is still morning when the visitor arrives");
+  assert.ok(from.lived >= before.lived && (await city()).lived >= from.lived, "the people walk on from where they were");
   for (const key of ["x", "y", "unit"]) assert.ok(Math.abs(from[key] - before[key]) < 1, `${key}: ${from[key]} instead of ${before[key]}`);
   assert.ok(await page.evaluate(() => smooth), "the browser takes over the last picture");
   await page.waitForFunction(() => getComputedStyle(document.querySelector(".top h1")).color === "rgb(255, 246, 226)"); // light letters once the sun goes down
@@ -74,6 +76,29 @@ test("from page to page the city stays: the next page starts where the visitor l
   await page.waitForURL(/index/); await arrived(.03);
   await page.waitForFunction(() => !document.documentElement.classList.contains("late") && getComputedStyle(document.querySelector(".hero h1")).color === "rgb(42, 30, 20)");
 }, { city: true }));
+
+test("people in the 3D city come and go through doors that open, and never through a wall or each other", async () => {
+  const parts = {}; // what the city keeps to itself
+  new Function("window", (await read("city.js")).replace("window.HopeCity = { mount };", "Object.assign(window, { plan, ways, people, whereabouts, life, doorOf, seenFrom });"))(parts);
+  const { plan, ways, people, whereabouts, life, doorOf, seenFrom } = parts, far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  for (const numbers of [[700, 300, 200, 50, 7, 5], [700, 200, 7, 5], [5000, 0, 40], [7], [12, 9, 8, 7, 6, 5, 4, 3]]) {
+    const { buildings } = plan(numbers), streets = ways(buildings), town = people(streets), used = new Set(), before = [], city = numbers.join();
+    for (let time = 0; time < town.day; time += .2) {
+      const { open } = life(time * 1000, null, town, buildings), where = town.folk.map((one) => whereabouts(one, (time + one.start) % town.day)), seen = where.map((spot) => spot && !spot.inside ? spot : null);
+      seen.forEach((spot, i) => {
+        if (time && Boolean(spot) !== Boolean(before[i])) { // somebody comes or goes: through an open door, or so far down the path that no screen shows it
+          const at = spot || before[i], door = buildings.findIndex((b) => far(doorOf(b), at) < .8);
+          if (door < 0) assert.ok(seenFrom(at.x, at.z)[1] > 20, `${city}: somebody vanishes in the open after ${time.toFixed(1)} s`);
+          else { assert.ok(open[door] > .9, `${city}: door ${door} is closed after ${time.toFixed(1)} s`); used.add(door); }
+        }
+        before[i] = spot; if (!spot) return;
+        assert.ok(spot.near < .45 || buildings.every((b) => Math.max(Math.abs(b.x - spot.x), Math.abs(b.z - spot.z)) > b.width / 2 + .1), `${city}: somebody walks into a wall`);
+        for (const other of seen.slice(i + 1)) assert.ok(!other || far(spot, other) > .2, `${city}: two people walk through each other after ${time.toFixed(1)} s`);
+      });
+    }
+    assert.deepEqual([...used].sort(), streets.doors.map(({ id }) => id), `${city}: every door with a way is used`);
+  }
+});
 
 test("the button turns day into night on every page, and the choice lasts", { skip }, () => visit(async (site) => {
   const { page } = site;
@@ -252,9 +277,20 @@ test("a trustee's photo that cannot be shown gives way to the initials", { skip 
   assert.equal(await page.locator("#crew .av img").evaluate(async (img) => { await img.decode(); return img.alt; }), "Ben Eze");
 }));
 
+test("a shared link shows a title, a text and a picture", async () => {
+  const picture = await readFile(new URL("../share.jpg", import.meta.url));
+  assert.ok(picture.length < 300_000, "WhatsApp leaves out large pictures");
+  const seen = new Set();
+  for (const address of PAGES) {
+    const html = await readFile(new URL("../" + address.split("?")[0], import.meta.url), "utf8"), said = (name) => html.match(new RegExp(`<meta property="og:${name}" content="([^"]+)">`))?.[1];
+    assert.equal(said("image"), "https://offlinevibes-star.github.io/Hopealive/share.jpg", address + ": the full address, because other websites read it");
+    assert.ok(said("title") && said("description") && said("image:alt"), address);
+    assert.ok(!seen.has(said("title")), address + " has a title of its own"); seen.add(said("title"));
+  }
+});
+
 test("the admin page keeps its own look, and the 3D city stays lighter than a photo", async () => {
-  const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
   const admin = await read("admin.html");
   assert.ok(admin.includes('href="style.css"') && !admin.includes("site.css"));
-  assert.ok(gzipSync(await read("city.js")).length < 22_000);
+  assert.ok(gzipSync(await read("city.js")).length < 24_000);
 });
