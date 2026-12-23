@@ -87,6 +87,20 @@ test("with reduced motion everything is in its final place at once", { skip }, (
   await page.waitForFunction(() => document.querySelectorAll(".pill .door.open").length === 5);
 }));
 
+test("before the first post there is no empty news section, and the blog says so", { skip }, () => visit(async (site) => {
+  const { page, supabase } = site;
+  fill(site);
+  supabase.tables.posts.length = 0;
+  await site.open("index.html");
+  await ready(page);
+  await page.waitForSelector("#stats b", { state: "attached" });
+  await page.waitForTimeout(200);
+  assert.equal(await page.isVisible("#news"), false);
+  await site.open("blog.html");
+  await page.waitForFunction(() => /No posts yet/.test(document.querySelector("#posts").innerText));
+  assert.equal(await page.locator("#side .wd").count(), 1, "no empty lists of posts, categories and tags");
+}));
+
 test("the admin page keeps its own look, and the 3D city stays lighter than a photo", async () => {
   const read = (name) => readFile(new URL("../" + name, import.meta.url), "utf8");
   const admin = await read("admin.html");
