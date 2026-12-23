@@ -5,6 +5,8 @@
 const one = (query, inside = document) => inside.querySelector(query), all = (query, inside = document) => [...inside.querySelectorAll(query)];
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches, hasMouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
 const root = document.documentElement, within = (v, low, high) => Math.max(low, Math.min(high, v));
+// Calls "then" once, as soon as the element comes into the window. "margin" makes the window larger or smaller.
+const when = (element, margin, then, threshold = 0) => { const watch = new IntersectionObserver((entries) => { if (!entries.some((entry) => entry.isIntersecting)) return; watch.disconnect(); then(); }, { root: document, rootMargin: margin, threshold }); watch.observe(element); };
 
 // How each page sees the city. "hours": the time by day and by night (0 sunrise, 0.4 day, 0.75 sunset, 1 night, 1.3 the next sunrise).
 // "shot": the place of the camera. It turns around the city, rises above it, comes closer (zoom) or looks at another point (aim).
@@ -57,10 +59,14 @@ const load = () => library ||= new Promise((done) => {
   const script = document.createElement("script"); script.src = "city.js";
   script.onload = () => done(window.HopeCity || null); script.onerror = () => done(null); document.head.append(script);
 });
-async function build(host, options, again = 1) {
-  const engine = await load(), made = engine && engine.mount(host, { ...options, onLost: () => { if (again) setTimeout(() => build(host, { ...options, standing: true, from: null }, again - 1), 900); } });
-  if (!made) host.classList.add("flat"); // the still picture takes its place
-  return made;
+// "options" is asked again each time, and "use" gets the city, or null while there is none.
+// Phones sometimes take the 3D away from a page to save memory. Then the city comes back once, as it would be now.
+async function build(host, options, use, first = true) {
+  const flat = () => host.classList.add("flat"); // the still picture takes its place
+  const engine = await load(), mode = root.dataset.mode, made = engine && await engine.mount(host, { ...options(), ...(first ? {} : { standing: true, from: null }), onLost: () => { use(null); if (first) setTimeout(() => build(host, options, use, false), 900); else flat(); } });
+  if (!made) flat();
+  use(made);
+  if (made && mode !== root.dataset.mode) { const now = options(); made.time(now.time, 900); made.lights(now.lights, 900); } // switched while the city was being prepared
 }
 // On a narrow screen the city stands below the title, however long the title is.
 const below = (title, host) => () => {
@@ -86,13 +92,13 @@ const host = one(".hero .city, .top .city"), title = one(".hero h1, .top h1");
 if (host) {
   const hint = document.createElement("span"); hint.className = "turn-hint"; hint.setAttribute("aria-hidden", "true"); const say = () => { hint.textContent = hasMouse ? "Drag to turn the city, or click the " + (night() ? "moon" : "sun") : "Turn the city with your finger"; }; say(); new MutationObserver(say).observe(root, { attributes: true, attributeFilter: ["data-mode"] });
   dusk(from ? from.time : hour()); if (from) host.style.background = from.sky;
-  build(host, {
+  build(host, () => ({
     time: hour(), lights: night() ? 1 : 0, shot: scene.shot, standing, from, followScroll: true, top: below(title, host), clear: beside(title, host), onTime: dusk, onSky: flip,
     onDraw: () => { if (changing()) host.classList.add("city-now"); root.classList.add("city-here"); },
-  }).then((made) => {
+  }), (made) => {
     city = made; host.city = made;
-    if (made) { if (one(".hero") && !still) host.append(hint); return; }
-    picture(); host.style.background = ""; root.classList.add("city-here");
+    if (made) { dusk(made.state().time); if (one(".hero") && !still) host.append(hint); return; }
+    hint.remove(); picture(); host.style.background = ""; root.classList.add("city-here");
   });
 }
 
@@ -111,16 +117,19 @@ function evening(stats) {
     says.hidden = chosen === null; if (chosen !== null) says.textContent = text[chosen] + " " + stats[chosen].l.trim();
   };
   buttons.forEach((button, i) => { button.onclick = () => choose(i); });
-  build(host, { numbers, time: now(), lights: still ? 1 : 0, x: .45, bare: innerWidth > 860 ? 5.2 : 99, standing: true, shot: { rise: .14 }, y: innerWidth > 860 ? -.5 : -.56, top: () => innerWidth > 860 ? 112 : 26, onPick: choose, onLights: count, onSky: flip, onPaint: (air, ground) => { if (innerWidth <= 860) { section.style.setProperty("--air", air); section.style.setProperty("--ground", ground); } } }).then((made) => {
+  // This second city begins when the visitor comes near it, so that the page starts with only one.
+  when(section, "100% 0px", () => build(host, () => ({
+    numbers, time: now(), lights: reached ? 1 : 0, x: .45, bare: innerWidth > 860 ? 5.2 : 99, standing: true, shot: { rise: .14 }, y: innerWidth > 860 ? -.5 : -.56, top: () => innerWidth > 860 ? 112 : 26,
+    onPick: choose, onLights: count, onSky: flip, onPaint: (air, ground) => { if (innerWidth <= 860) { section.style.setProperty("--air", air); section.style.setProperty("--ground", ground); } },
+  }), (made) => {
     city = made; section.city = made; const note = one("#lights-note");
-    if (!city) { note.hidden = true; return; }
+    note.hidden = !city; if (!city) { impact = null; reached = true; choose(null); count(1); return; }
     impact = () => city.time(now(), 1700);
     if (city.perLight > 1) note.textContent = note.textContent.replace("One light for each of them.", "One light for every " + city.perLight + " of them.");
-    if (still) return;
+    if (reached) return;
     if (section.getBoundingClientRect().top > innerHeight) count(0);
-    const watch = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) return; watch.disconnect(); reached = true; city.time(now(), 3600); city.lights(1, 4600); }, { rootMargin: "0px 0px -38% 0px" });
-    watch.observe(host);
-  });
+    when(host, "0px 0px -38% 0px", () => { if (reached) return; reached = true; city.time(now(), 3600); city.lights(1, 4600); });
+  }));
 }
 
 // ---------- Doors ----------
@@ -130,11 +139,9 @@ function doors() {
   row.forEach((door) => { one(".leaf", door).onclick = () => { const open = !door.classList.contains("open"); row.forEach((other) => { if (other !== door && other.classList.contains("open")) swing(other, false); }); swing(door, open); }; });
   if (still) { all(".pill .door").forEach((door) => door.classList.add("open")); return; }
   if (row.length) { // one door moves a little, to show that they open
-    const watch = new IntersectionObserver(([entry]) => { if (!entry.isIntersecting) return; watch.disconnect(); setTimeout(() => { if (!one(".doors .open")) row[0].classList.add("ajar"); }, 500); setTimeout(() => row[0].classList.remove("ajar"), 2100); }, { threshold: .7 });
-    watch.observe(row[0]);
+    when(row[0], "0px", () => { setTimeout(() => { if (!one(".doors .open")) row[0].classList.add("ajar"); }, 500); setTimeout(() => row[0].classList.remove("ajar"), 2100); }, .7);
   }
-  const arrive = new IntersectionObserver((entries) => entries.forEach((entry) => { if (entry.isIntersecting) { arrive.unobserve(entry.target); setTimeout(() => entry.target.classList.add("open"), 250); } }), { threshold: .5 });
-  all(".pill .door").forEach((door) => arrive.observe(door));
+  all(".pill .door").forEach((door) => when(door, "0px", () => setTimeout(() => door.classList.add("open"), 250), .5));
 }
 
 // ---------- The curved wall of windows ----------
@@ -153,7 +160,7 @@ function follower() {
     const words = large.textContent.trim().split(/\s+/); large.style.setProperty("--n", words.length); large.style.setProperty("--lit", 0);
     large.replaceChildren(...words.flatMap((word, i) => { const span = document.createElement("span"); span.style.setProperty("--i", i); span.textContent = word; return [span, " "]; }));
   }
-  const seen = new Set(), watch = new IntersectionObserver((entries) => entries.forEach((entry) => seen[entry.isIntersecting ? "add" : "delete"](entry.target)), { rootMargin: "80px" });
+  const seen = new Set(), watch = new IntersectionObserver((entries) => entries.forEach((entry) => seen[entry.isIntersecting ? "add" : "delete"](entry.target)), { root: document, rootMargin: "80px" });
   all(".deep, .gal").concat(large || []).forEach((element) => watch.observe(element));
   let asked = 0, mouse = null;
   const look = () => {

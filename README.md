@@ -32,7 +32,7 @@ The display name is separate from the original uploaded filename and Storage obj
 ## Look of the public pages
 
 - site.css holds the colours, lettering and layout of the public pages. style.css belongs to the admin pages only.
-- template.js adds depth and movement: the doors, the evening, the wall of windows. city.js draws the 3D city. Without them, every text, photo and link is still there. Where a device cannot draw in 3D, the city is a still picture: city.webp by day and city-night.webp by night.
+- template.js adds depth and movement: the doors, the evening, the wall of windows. city.js draws the 3D city. Without them, every text, photo and link is still there. Where a device cannot draw in 3D, or only without a graphics chip, the city is a still picture: city.webp by day and city-night.webp by night.
 - The sun and moon switch in the top bar changes the whole site between day and night. Clicking the sun or the moon in the sky does the same. Until a visitor chooses, the site follows the setting of their device. The choice is kept in their browser only, under `hopealive-mode`.
 - Every colour has a day value in `:root` and a night value in `:root[data-mode=dark]`, both at the top of site.css.
 - Each page shows the city from its own side and at its own hour. That is set in SCENES in template.js: 0 is sunrise and 1 is night. The first hour is for the light look and the second for the dark one.

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { openSite, skip } from "./helpers/browser.mjs";
 
-const visit = async (run) => { const site = await openSite(); try { await run(site); } finally { await site.close(); } };
+const visit = async (run, how) => { const site = await openSite(how); try { await run(site); } finally { await site.close(); } };
 const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "post.html?p=a-post", "contact.html", "get-involved.html"];
 const STATS = [{ n: "700+ ", l: "girls reached" }, { n: "200+", l: "students supported" }, { n: "7", l: "communities" }, { n: "5", l: "scholarships" }];
 const fill = ({ supabase, origin }) => {
@@ -31,12 +31,13 @@ test("in the evening city every figure has a building with exactly that many lig
   const { page } = site;
   fill(site);
   await site.open("index.html");
-  await page.waitForSelector("#impact .city-on canvas, #impact .city.flat", { state: "attached" }).catch(() => {});
+  await ready(page);
+  assert.equal(await page.evaluate(() => Boolean(document.querySelector(".evening").city)), false, "it waits until the visitor comes near");
   await page.evaluate(() => document.querySelector("#impact").scrollIntoView());
   await page.waitForFunction(() => document.querySelector(".evening").city);
   const lit = await page.evaluate(() => document.querySelector(".evening").city.lit);
   assert.deepEqual(lit.sort((a, b) => a.index - b.index).map(({ windows }) => windows), [700, 200, 7, 5]);
-  assert.deepEqual(await page.evaluate(() => { const host = document.createElement("div"); host.style.cssText = "width:300px;height:300px"; document.body.append(host); const { perLight, lit } = HopeCity.mount(host, { numbers: [5000, 0, 40] }); return { perLight, lit }; }), { perLight: 4, lit: [{ index: 0, windows: 1250 }, { index: 2, windows: 10 }] });
+  assert.deepEqual(await page.evaluate(async () => { const host = document.createElement("div"); host.style.cssText = "width:300px;height:300px"; document.body.append(host); const { perLight, lit } = await HopeCity.mount(host, { numbers: [5000, 0, 40] }); return { perLight, lit }; }), { perLight: 4, lit: [{ index: 0, windows: 1250 }, { index: 2, windows: 10 }] });
   await page.waitForFunction(() => document.querySelector("[data-stat='0'] b").textContent === "700+"); // counted up to the real figure
   await page.locator("[data-stat='1']").focus();
   await page.keyboard.press("Enter");
@@ -44,7 +45,7 @@ test("in the evening city every figure has a building with exactly that many lig
   assert.equal(await page.evaluate(() => document.querySelector(".evening").city.focused), 1);
   await page.keyboard.press("Enter");
   assert.equal(await page.getAttribute("[data-stat='1']", "aria-pressed"), "false");
-}));
+}, { city: true }));
 
 test("from page to page the city stays: the next page starts where the visitor last saw it", { skip }, () => visit(async (site) => {
   const { page } = site;
@@ -72,7 +73,7 @@ test("from page to page the city stays: the next page starts where the visitor l
   await page.locator("nav a", { hasText: "Home" }).first().click();
   await page.waitForURL(/index/); await arrived(.03);
   await page.waitForFunction(() => !document.documentElement.classList.contains("late") && getComputedStyle(document.querySelector(".hero h1")).color === "rgb(42, 30, 20)");
-}));
+}, { city: true }));
 
 test("the button turns day into night on every page, and the choice lasts", { skip }, () => visit(async (site) => {
   const { page } = site;
@@ -101,7 +102,7 @@ test("the button turns day into night on every page, and the choice lasts", { sk
   await page.evaluate(() => localStorage.removeItem("hopealive-mode"));
   await site.open("blog.html");
   await paper(NIGHT);
-}));
+}, { city: true }));
 
 test("the lettering has the letters of Igbo and Yoruba and the naira sign", { skip }, () => visit(async (site) => {
   await site.open("blog.html");
@@ -156,7 +157,26 @@ test("the 3D city rests when nobody touches the page, and wakes up again", { ski
   assert.equal(await drawn(), 0, "a forgotten page costs no battery");
   await page.mouse.move(200, 300);
   assert.ok(await drawn() > 0);
-}));
+}, { city: true }));
+
+test("when a phone takes the 3D away the city comes back as it is now, and the second time a still picture stands in", { skip }, () => visit(async (site) => {
+  const { page } = site;
+  fill(site);
+  await page.setViewportSize({ width: 390, height: 640 });
+  await site.open("about.html");
+  const lose = () => page.evaluate(() => { const host = document.querySelector(".top .city"); window.gone = host.city; host.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(); });
+  await page.waitForSelector(".top .city-on canvas");
+  await lose();
+  await page.locator(".daynight").click(); // the visitor switches while there is no city
+  const back = (time, late) => page.waitForFunction(([time, late]) => { const { city } = document.querySelector(".top .city"); return city && city !== gone && Math.abs(city.state().time - time) < .001 && document.documentElement.classList.contains("late") === late; }, [time, late]);
+  await back(.97, true); // light letters over the night
+  await page.waitForSelector(".top .city-on canvas");
+  await page.locator(".daynight").click();
+  await back(.1, false);
+  await lose();
+  await page.waitForSelector(".top .city.flat");
+  assert.equal(await page.locator(".top canvas").count(), 0);
+}, { city: true }));
 
 test("the doors open with the keyboard, one at a time, and a closed room cannot be reached", { skip }, () => visit(async (site) => {
   const { page } = site;
@@ -177,10 +197,11 @@ test("the doors open with the keyboard, one at a time, and a closed room cannot 
 test("without 3D a still picture stands in, and every figure and text is there", { skip }, () => visit(async (site) => {
   const { page } = site;
   fill(site);
-  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   await site.open("index.html");
   await ready(page);
-  await page.waitForFunction(() => document.querySelectorAll(".city.flat").length === 2);
+  await page.waitForSelector(".hero .city.flat");
+  await page.evaluate(() => document.querySelector("#impact").scrollIntoView());
+  await page.waitForSelector("#impact .city.flat");
   assert.deepEqual(await page.locator("#stats b").allTextContents(), ["700+", "200+", "7", "5"]);
   assert.equal(await page.isVisible("#lights-note"), false, "it would speak of lights that are not there");
   await page.locator("[data-stat='2']").click();

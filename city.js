@@ -2,7 +2,7 @@
 // Every building stands for one impact figure and has one window for every person, community or scholarship.
 // Plain WebGL 2 without a library, so the whole file is lighter than one photo.
 //
-//   const city = HopeCity.mount(element, { numbers: [700, 200, 7], time: 0 });
+//   const city = await HopeCity.mount(element, { numbers: [700, 200, 7], time: 0 });
 //   city.time(1, 2600)    move the day on: 0 sunrise, 0.4 day, 0.75 sunset, 1 night
 //   city.lights(1, 2600)  switch the windows on, from none (0) to all (1)
 //   city.focus(2)         look at one building (its place in "numbers"), or null for the whole city
@@ -11,7 +11,7 @@
 //   Options: "shot" is the place of the camera (turn, rise, zoom, aim), "standing: true" skips the moment
 //   in which the towers rise, "bare: 5" leaves out what stands further left than 5 steps, where text is.
 //
-// It returns null when the browser cannot show 3D. The page then keeps its still picture.
+// It gives null when the device cannot show 3D, or only without a graphics chip, which is too slow. The page then shows its still picture.
 (() => {
 "use strict";
 
@@ -292,23 +292,24 @@ function lookFrom(eye, to) {
 const ease = (t) => 1 - (1 - t) ** 3;
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function mount(host, options = {}) {
+async function mount(host, options = {}) {
   const canvas = document.createElement("canvas"); canvas.setAttribute("aria-hidden", "true");
-  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
+  // Without a graphics chip every picture would stop the whole page for a moment. The still picture is better there.
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const program = (vertex, fragment) => {
-    const p = gl.createProgram();
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "3D is not available");
+  // The device prepares the four programs in the background, and the page goes on meanwhile.
+  const programs = [[SOLID_V, SOLID_F], [WINDOW_V, WINDOW_F], [SKY_V, SKY_F], [SOLID_V, "#version 300 es\nprecision mediump float; void main() {}"]].map((sources) => {
+    const p = gl.createProgram(); sources.forEach((source, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); });
+    gl.linkProgram(p); return p;
+  });
+  const background = gl.getExtension("KHR_parallel_shader_compile"), busy = () => !gl.isContextLost() && programs.some((p) => !gl.getProgramParameter(p, background.COMPLETION_STATUS_KHR));
+  if (background) while (busy()) await new Promise((next) => { setTimeout(next, 8); });
+  for (const p of programs) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn("The 3D city could not start.", gl.getProgramInfoLog(p)); return null; }
+  const [solid, glass, sky, shade] = programs.map((p) => {
     const at = {}, count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < count; i++) { const name = gl.getActiveUniform(p, i).name.replace("[0]", ""); at[name] = gl.getUniformLocation(p, name); }
     return { p, at };
-  };
-  let solid, glass, sky, shade;
-  try {
-    solid = program(SOLID_V, SOLID_F); glass = program(WINDOW_V, WINDOW_F); sky = program(SKY_V, SKY_F);
-    shade = program(SOLID_V, "#version 300 es\nprecision mediump float; void main() {}");
-  } catch (error) { console.warn("The 3D city could not start.", error); return null; }
+  });
 
   const city = plan((options.numbers && options.numbers.length ? options.numbers : [700, 300, 200, 50, 7, 5]).map((n) => Number(n) || 0));
   const { buildings } = city, made = shapes(buildings, options.bare), highest = Math.max(4, ...buildings.map((b) => b.height)) + .7;
@@ -331,13 +332,14 @@ function mount(host, options = {}) {
   const change = (from, to, length, set) => { if (still || !length) { set(to); wake(); return; } const begin = performance.now(); const move = (now) => { const t = Math.min(1, Math.max(0, (now - begin) / length)); set(from + (to - from) * (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)); return t >= 1; }; move.kind = set.name; for (const other of moves) if (other.kind && other.kind === set.name) moves.delete(other); moves.add(move); wake(); };
 
   // The hill is never quite still: children walk, the kite flies, clouds pass. On a slow device the picture gets
-  // a little coarser first. If that does not help, life pauses, and the city only moves when the visitor moves it.
+  // a little coarser first. If that does not help, life pauses, and the city only moves when the visitor turns it.
   // It also rests when nobody has touched the page for a while, to save the battery.
+  const ended = new AbortController(), listen = (target, kind, action) => target.addEventListener(kind, action, { passive: true, signal: ended.signal }); // all of them stop together
   let lived = 20, drawn = 0, late = 0, sharper = 1, tired = still || options.life === false, touched = performance.now();
-  const REST = 45000; for (const sign of ["pointermove", "pointerdown", "scroll", "keydown"]) addEventListener(sign, () => { const resting = performance.now() - touched > REST; touched = performance.now(); if (resting) { drawn = 0; wake(); } }, { passive: true });
+  const REST = 45000; for (const sign of ["pointermove", "pointerdown", "scroll", "keydown"]) listen(window, sign, () => { const resting = performance.now() - touched > REST; touched = performance.now(); if (resting) { drawn = 0; wake(); } });
+  listen(document, "visibilitychange", () => { drawn = 0; }); // the time in another tab does not count
   function pace(gap) {
-    if (gap > 900) return;
-    late = gap > 110 ? late + 4 : gap > 52 ? late + 1 : Math.max(0, late - 1); if (late < 22) return;
+    late = gap > 400 ? late + 11 : gap > 110 ? late + 4 : gap > 52 ? late + 1 : Math.max(0, late - 1); if (late < 22) return;
     late = 0; if (sharper > .7) { sharper *= .7; measure(); } else tired = true;
   }
   let size = [1, 1, 1];
@@ -457,23 +459,23 @@ function mount(host, options = {}) {
   const inSky = (x, y) => disc && options.onSky && Math.hypot(x - disc[0], y - disc[1]) < Math.max(26, disc[2]); // the sun or the moon
   let drag = null;
   if (options.interactive !== false) {
-    host.addEventListener("pointerdown", (e) => { if (e.target.closest("a,button,input,textarea")) return; drag = { x: e.clientX, y: e.clientY, last: e.clientX, at: e.timeStamp, moved: false }; });
-    host.addEventListener("pointermove", (e) => {
+    listen(host, "pointerdown", (e) => { if (e.target.closest("a,button,input,textarea")) return; drag = { x: e.clientX, y: e.clientY, last: e.clientX, at: e.timeStamp, moved: false }; });
+    listen(host, "pointermove", (e) => {
       const box = host.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
       if (drag) { const dx = e.clientX - drag.last; if (Math.abs(e.clientX - drag.x) > 6) { drag.moved = true; host.classList.add("city-turned"); if (!host.hasPointerCapture(e.pointerId)) host.setPointerCapture(e.pointerId); } turnTo = Math.max(-.8, Math.min(.8, turnTo - dx * .005)); spin = -dx * .005 / Math.max(.008, (e.timeStamp - drag.at) / 1000) * .5; drag.last = e.clientX; drag.at = e.timeStamp; }
-      else if (e.pointerType === "mouse" && !still) {
+      else if (tired) { if (e.pointerType === "mouse") host.style.cursor = inSky(x, y) ? "pointer" : ""; return; }
+      else if (e.pointerType === "mouse") {
         const own = frame(box.width, box.height); pointer = [(x - (1 + own.x) / 2 * box.width) / own.unit, ((1 - own.y) / 2 * box.height - y) / own.unit]; if (pointer[0] < 1.5 || pointer[1] < 1.5) pointer = null;
         turnTo = (x / box.width - .5) * -.3; leanTo = (y / box.height - .5) * .08; host.style.cursor = inSky(x, y) ? "pointer" : "";
       }
       wake();
     });
     const end = (e) => { if (drag && !drag.moved && e.type === "pointerup") { const box = host.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top; if (inSky(x, y)) options.onSky(); else if (options.onPick) options.onPick(buildingAt(x, y)); } drag = null; };
-    host.addEventListener("pointerup", end); host.addEventListener("pointercancel", end); host.addEventListener("pointerleave", () => { pointer = null; });
+    listen(host, "pointerup", end); listen(host, "pointercancel", end); listen(host, "pointerleave", () => { pointer = null; });
   }
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); dead = true; canvas.remove(); host.classList.remove("city-on"); if (options.onLost) options.onLost(); });
-  new ResizeObserver(measure).observe(host);
-  new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; last = performance.now(); drawn = 0; wake(); }, { rootMargin: "80px" }).observe(host);
-  if (options.followScroll && !still) addEventListener("scroll", () => { const box = host.getBoundingClientRect(); if (box.bottom > 0) { scroll = Math.min(1, Math.max(0, -box.top / box.height)); wake(); } }, { passive: true });
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); dead = true; ended.abort(); sized.disconnect(); watched.disconnect(); canvas.remove(); host.classList.remove("city-on"); if (options.onLost) options.onLost(); });
+  const sized = new ResizeObserver(measure), watched = new IntersectionObserver((entries) => { visible = entries.at(-1).isIntersecting; last = performance.now(); drawn = 0; wake(); }, { root: document, rootMargin: "80px" }); sized.observe(host); watched.observe(host);
+  if (options.followScroll) listen(window, "scroll", () => { if (tired) return; const box = host.getBoundingClientRect(); if (box.bottom > 0) { scroll = Math.min(1, Math.max(0, -box.top / box.height)); wake(); } });
   measure(); if (options.from) comeFrom(options.from);
   return {
     canvas, perLight: city.perLight, lit: buildings.map(({ index, lights: windows }) => ({ index, windows })),

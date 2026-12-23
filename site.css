@@ -150,7 +150,7 @@ body:has(#menu.open){overflow:hidden}
 .city.flat{cursor:default}
 .city.flat::before{content:"";position:absolute;right:-11%;bottom:4%;height:86%;aspect-ratio:5/4;background:url(city.webp) center/cover;mask-image:linear-gradient(90deg,#0000,#000 24% 78%,#0000),linear-gradient(#0000,#000 16% 100%);mask-composite:intersect}
 .top .city.flat::before{right:3%}
-[data-mode=dark] .city.flat::before{background-image:url(city-night.webp)}
+[data-mode=dark] .city.flat::before,.evening .city.flat::before{background-image:url(city-night.webp)}
 /* The foot of the hill lies in mist, and the mist becomes the page. */
 .city::after{content:"";position:absolute;inset:auto 0 -1px;height:30%;pointer-events:none;background:linear-gradient(#0000,color-mix(in srgb,var(--paper) 18%,#0000) 30%,color-mix(in srgb,var(--paper) 72%,#0000) 68%,var(--paper) 96%)}
 .turn-hint{position:absolute;right:clamp(20px,4vw,48px);bottom:16%;z-index:1;padding:8px 16px;border-radius:99px;background:color-mix(in srgb,var(--paper) 82%,transparent);color:var(--ink);font-size:15px;font-weight:480;pointer-events:none;transition:opacity .4s}
@@ -250,7 +250,7 @@ section:has(>.wrap>.pill){overflow-x:clip}
 /* ---------- Evening: one light for each of them ---------- */
 .evening{padding:0;color:var(--cream);background:#2a1c33;overflow:clip;min-height:max(100svh,780px);display:grid;align-content:center}
 .evening .city{view-transition-name:none;background:linear-gradient(#2a1f55,#7a3c70 45%,#c9705e 62%,#5d3350 68%,#6d412f 90%)}
-[data-mode=dark] .evening .city{background:linear-gradient(#0f0d29,#221c4d 45%,#46306a 62%,#231c45 68%,#3a2a2c 90%)}
+[data-mode=dark] .evening .city,.evening .city.flat{background:linear-gradient(#0f0d29,#221c4d 45%,#46306a 62%,#231c45 68%,#3a2a2c 90%)}
 .evening .city::after{height:20%}
 .evening .head,.evening .list{position:relative;z-index:1;width:100%;pointer-events:none}
 .evening .head{padding-top:110px}
@@ -500,7 +500,8 @@ a.tag:hover{background:var(--pale)}
  .evening .head{padding-top:84px;padding-bottom:4px}
  .evening .city{position:sticky;inset:auto;top:64px;height:min(60svh,470px);z-index:2}
  .evening{--air:#2a1f55;--ground:#6d412f;background:linear-gradient(var(--air) 0 46%,var(--ground) 46%)}
- [data-mode=dark] .evening{--air:#0f0d29;--ground:#4a3730}
+ [data-mode=dark] .evening,.evening:has(.city.flat){--air:#0f0d29;--ground:#4a3730}
+ .evening .city.flat::before{height:94%;bottom:2%;transform:translateX(-49%)}
  .evening .city canvas{-webkit-mask-image:linear-gradient(#0000,#000 72px);mask-image:linear-gradient(#0000,#000 72px)} /* the sky of the picture melts into the sky behind the words */
  .evening .city::after{height:34%;background:linear-gradient(#0000,var(--ground) 92%)}
  .says{display:block;position:absolute;left:20px;right:20px;bottom:12px;margin:0;z-index:2;padding:12px 18px;border-radius:20px;background:var(--pale);color:var(--earth);font-weight:560;line-height:1.35}

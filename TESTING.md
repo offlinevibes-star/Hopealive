@@ -12,6 +12,7 @@ npm test
 Nothing in this suite contacts the live website or the live Supabase project.
 
 - **contact-form.browser.test.mjs** and **admin-page.browser.test.mjs** open the real pages in Chrome, with a small in-memory stand-in for Supabase (tests/helpers/fake-supabase.mjs). They cover the contact form, uploads and removal of location data, posts, settings, the first-time import, unsaved work and two-step sign-in.
+- **template.browser.test.mjs** and **public-pages.browser.test.mjs** cover the look of the public pages: the 3D city, day and night, the doors, the photo viewer, use with the keyboard and known accessibility problems. The city is drawn only in tests that ask for it with `{ city: true }`. The others get the still picture, as visitors without a graphics chip do, because drawing without one takes a whole processor.
 - **contact-function.test.mjs** runs the real contact-submit function with stand-ins for Supabase, Cloudflare and the email service.
 - **database.test.mjs** applies every migration to a throwaway Postgres (PGlite) and checks who can read and change what.
 - **security-smoke**, **admin-settings-ui** and **responsive-layout** only check that certain text is present in the code. Prefer the kinds above for anything new: a test should fail when the feature is broken.
