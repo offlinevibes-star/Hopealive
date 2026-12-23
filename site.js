@@ -231,11 +231,20 @@ const initGalleryShowcase=()=>{
   if(order.length>1&&order[0]===previous)[order[0],order[1]]=[order[1],order[0]];
   cursor=0;
  };
- const rotateGalleryShowcase=()=>{
+ let loading=false;
+ const rotateGalleryShowcase=async()=>{
+  if(loading)return;
   if(cursor>=order.length)shuffleOrder();
   previous=order[cursor++];
-  const item=photos[previous];
-  image.src=IMG(item.src);
+  const item=photos[previous],next=new Image();
+  loading=true;next.src=IMG(item.src);
+  try{await next.decode()}catch{/* the text then stands alone */}
+  loading=false;
+  // A tall photo is shown whole, in front of a soft copy of itself. In this wide frame its people would lose their heads.
+  const tall=next.naturalHeight>next.naturalWidth*.9;
+  root.classList.toggle('tall',tall);
+  root.style.setProperty('--photo',tall?`url("${next.src}")`:'none');
+  image.src=next.src;
   image.alt=item.alt||item.cap||item.category||'HopeAlive programme photo';
   heading.textContent=item.cap||item.category||'HopeAlive programme';
   description.textContent=item.description||'';

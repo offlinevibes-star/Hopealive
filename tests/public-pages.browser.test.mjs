@@ -29,6 +29,20 @@ test("the site never asks for file names, so the database can keep them private"
   assert.equal(await page.locator("#gal .gal-image").count(), 3);
 }));
 
+test("in the large frame of the gallery a tall photo is shown whole, and a wide one fills it", { skip }, () => visit(async (site) => {
+  const { page, open, origin } = site;
+  const fitted = () => page.locator("#gallery-slide-image").evaluate((image) => image.complete && image.naturalWidth > 0 && getComputedStyle(image).objectFit);
+  addPhotos(site, { public_url: origin + "/tall.svg" });
+  await page.route(/tall\.svg/, (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="500"/>' }));
+  await open("gallery.html");
+  await page.waitForSelector("#gallery-slideshow.tall");
+  assert.equal(await fitted(), "contain");
+  for (const photo of site.supabase.tables.media_assets) photo.public_url = origin + "/hopealive-home-team.jpg";
+  await open("gallery.html");
+  await page.waitForFunction(() => document.querySelector("#gallery-slide-image").naturalWidth > 0);
+  assert.equal(await fitted(), "cover");
+}));
+
 test("photos on the home page open and close with the keyboard", { skip }, () => visit(async (site) => {
   const { page, open } = site;
   addPhotos(site);
