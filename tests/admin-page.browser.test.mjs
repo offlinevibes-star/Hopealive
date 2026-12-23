@@ -85,9 +85,10 @@ test("administrators can still find a photo by its file name, also when visitors
   }
   await openAdmin("media");
   const found = async (text) => {
-    const before = supabase.sent("GET", "/media_assets").length;
+    // Wait for the answer to this search, not for one that was already on its way.
+    const answered = page.waitForResponse((response) => (new URL(response.url()).searchParams.get("or") || "").replaceAll("\\", "").includes(text));
     await page.fill("#media-search", text);
-    while (supabase.sent("GET", "/media_assets").length === before) await page.waitForTimeout(50);
+    await answered;
     await page.waitForFunction(() => !document.querySelector("#media-grid .hm-skeleton"));
     return page.locator("#media-grid h4").count();
   };
