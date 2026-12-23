@@ -38,6 +38,7 @@ The display name is separate from the original uploaded filename and Storage obj
 - Each page shows the city from its own side and at its own hour. That is set in SCENES in template.js: 0 is sunrise and 1 is night. The first hour is for the light look and the second for the dark one.
 - From page to page the city stays in place. Each page notes in the browser tab where it left the city and what time it was there, and the next page starts from that point.
 - In the evening city each impact figure from Admin → Settings has its own building, with one light for each person, community or scholarship. The number in the figure counts, so "700+" gives 700 lights. The eight largest figures get a building.
+- The people in the city come and go through the front doors. PLANS in city.js says who walks where. The city works out by itself the ways, and a timetable in which nobody meets in a doorway, for whatever figures are entered.
 - The photo behind each programme's door comes from the gallery category named in BEHIND in site.js.
 - The city moves only while it can be seen. It rests when nobody has touched the page for 45 seconds, and stops moving by itself on slow devices and for visitors who ask their device for less movement.
 - The lettering is Lexend, which was drawn to be easy to read, under the SIL Open Font License. fonts/ holds it in three files, so that browsers load the letters of Igbo and Yoruba and the naira sign only on pages that use them.

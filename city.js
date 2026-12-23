@@ -17,8 +17,8 @@
 
 // Where the buildings stand, the largest figure first: steps to the right, and steps towards the visitor.
 const PLACES = [[0, 0], [2.45, -.2], [-2.1, .9], [4.25, 1.1], [-4.05, 1.5], [5.95, 1.9], [-3.9, -1.9], [-5.9, .3]];
-const TREES = [[-5.5, 2.6, .5], [2.95, 2.7, .42], [-7.3, 1.4, .6], [7.9, 2.5, .5], [-1.4, -3, .8], [5.6, -1.7, .8], [-10.2, 1.8, .74], [10.6, 1.4, .72], [-12.4, -.6, .8], [-4.6, 9.8, .8], [6.7, 9.6, .7], [13, -.8, .8], [-8.6, 10.6, .62], [9.6, 11, .9], [-16.6, 1.5, 1], [16.4, 3, 1]];
-const PALMS = [[-6.2, -.7, 2.7, 1], [7.35, .5, 2.9, -1], [-8.9, .2, 2.2, -1], [9.3, -.4, 2.3, 1], [-2.9, 4.4, 1.9, -1], [5, 5.2, 2.1, 1], [-14, .6, 2.8, 1], [14.6, .4, 3, -1], [-6.9, 8.4, 2.3, 1]];
+const TREES = [[-5.5, 2.6, .5], [3.95, 3.3, .42], [-7.3, 1.4, .6], [7.9, 2.5, .5], [-1.4, -3, .8], [5.6, -1.7, .8], [-10.2, 1.8, .74], [10.6, 1.4, .72], [-12.4, -.6, .8], [-4.6, 9.8, .8], [6.7, 9.6, .7], [13, -.8, .8], [-8.6, 10.6, .62], [9.6, 11, .9], [-16.6, 1.5, 1], [16.4, 3, 1]];
+const PALMS = [[-6.2, -.7, 2.7, 1], [7.35, .5, 2.9, -1], [-8.9, .2, 2.2, -1], [9.3, -.4, 2.3, 1], [-5.3, 4.7, 1.9, -1], [4.5, 10.6, 2.1, 1], [-14, .6, 2.8, 1], [14.6, .4, 3, -1], [-6.9, 8.4, 2.3, 1]];
 const LAMPS = [2.7, 4.8, 6.9, 10.9, 13.6, 17.2]; // along the path, on alternating sides
 const HILL = 46; // radius of the round hill
 const RIMS = [[8.7, .52], [13, .66], [19.2, .86], [27, 1.1]]; // its terraces: how far out each one ends, and how deep the step is
@@ -61,8 +61,8 @@ const pathAt = (near) => 2.6 * Math.sin((near - 1.2) * .26) * smooth(1.2, 9, nea
 const random = (seed) => { const v = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 // Where the path meets the edge of a terrace there are stairs.
 const STAIRS = RIMS.slice(0, 3).map(([, deep], k) => { let near = 2; while (near < 30) { const [x, z] = world(pathAt(near), near); if (Math.hypot(x, z) > rim(k, Math.atan2(z, x))) break; near += .02; } return { near, deep, long: .3 * (k + 5) }; });
-const pathHeight = (near) => { // walking height: the stairs are a slope for small feet
-  const [x, z] = world(pathAt(near), near); let y = round(x, z);
+const footing = (x, z) => { // walking height: the stairs are a slope for small feet
+  const near = seenFrom(x, z)[1]; let y = round(x, z);
   for (const stair of STAIRS) y -= stair.deep * Math.min(1, Math.max(0, (near - stair.near) / stair.long));
   return y;
 };
@@ -77,7 +77,7 @@ function plan(numbers) {
       const house = lights <= 12, cell = house ? .4 : lights <= 100 ? .27 : .2, storey = cell * 1.12, side = Math.ceil(lights / 2);
       const slender = house ? 1 : 1.35 + 2.2 * Math.min(1, Math.log10(lights) / 2.85);
       const columns = Math.max(house ? 2 : 3, Math.round(Math.sqrt(side * 1.12 / slender)));
-      const floors = Math.ceil(side / columns), width = columns * cell + cell * .8, hall = house ? .5 : .66; // the hall is the ground floor with the door
+      const floors = Math.ceil(side / columns), width = columns * cell + cell * .8, hall = house ? .64 : .74; // the hall is the ground floor with the door
       const slope = house ? 0 : width * .52, wall = hall + floors * storey + storey * .7;
       const [x, z] = world(...PLACES[rank]);
       return { index, lights, house, cell, storey, columns, width, slope, wall, hall, height: wall + slope + (house ? .1 : .16), x, z, base: groundAt(x, z) };
@@ -85,8 +85,74 @@ function plan(numbers) {
   return { perLight, buildings };
 }
 
+// ---------- The front doors, and the ways that lead to them ----------
+const HALF_DOOR = .2, ROOM = .55, OUT_OF_SIGHT = 22; // how far the room behind a door goes in, and how far down the path nobody can be seen any more
+const doorOf = (b) => ({ x: b.x + b.width / 2, z: b.z, low: b.base + .05, high: b.base + (b.house ? .63 : .69) }); // on the sunny side
+function ways(buildings) {
+  const things = [...TREES, ...PALMS, ...LAMPS.map((near, i) => [pathAt(near) + (i % 2 ? .82 : -.82), near]), FLYER].map(([right, near]) => world(right, near)).filter(([x, z]) => Math.hypot(x, z) < 10); // those on the top of the hill
+  const free = ([x, z], room = .26) => buildings.every((b) => Math.max(Math.abs(b.x - x), Math.abs(b.z - z)) > b.width / 2 + room) && things.every(([a, b]) => (a - x) ** 2 + (b - z) ** 2 > .3) && Math.hypot(x, z) < rim(0, Math.atan2(z, x)) - .3;
+  const between = (a, b, step = .15) => { const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); return Array.from({ length: parts }, (_, i) => mix(a, b, i / parts)); };
+  // For every door the shortest way that touches no building, tree or lamp. A door without one stays closed.
+  const doors = buildings.flatMap((b, id) => {
+    const door = doorOf(b); let best = null;
+    for (let leave = 2.4; leave < 8.2; leave += .2) for (const front of [.85, .62, .45]) {
+      const from = world(pathAt(leave), leave), to = [door.x + front, door.z], long = Math.hypot(to[0] - from[0], to[1] - from[1]) + front - leave - front * .4;
+      if ((!best || long < best.long) && [...between(from, to), to].every((p) => free(p))) best = { id, tower: !b.house, long, leave, points: [from, to, [door.x, door.z], [door.x - 1.6, door.z]] };
+    }
+    return best || [];
+  });
+  const main = (a, b) => { const steps = Math.ceil(Math.abs(b - a) / .15); return Array.from({ length: steps }, (_, i) => { const near = a + (b - a) * i / steps; return world(pathAt(near), near); }); };
+  const lengths = (points) => { let sum = 0; return points.map((p, i) => i ? sum += Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) : 0); };
+  // From door to door people take short cuts wherever the ground is free.
+  const taut = (route) => { const cut = []; for (let i = 0, j; i < route.length - 1; i = j) { j = route.length - 1; while (j > i + 1 && !between(route[i], route[j]).every((p) => free(p, .4))) j--; cut.push(...between(route[i], route[j])); } return [...cut, route.at(-1)].reverse(); };
+  // One line to a door, from another door or from far down the path. Its corners are round, but it meets a door straight on.
+  const line = (from, to) => {
+    const branch = ({ points: [a, b] }) => [...between(a, b), b], inwards = ({ points: [, b, c, d] }) => [...between(b, c, .05), ...between(c, d), d];
+    const rough = (from ? [...inwards(from).reverse(), ...taut(taut([...branch(from).reverse(), ...main(from.leave, to.leave), ...branch(to)])), ...inwards(to)] : [...main(OUT_OF_SIGHT, to.leave), ...branch(to), ...inwards(to)])
+      .filter(([x, z], i, all) => !i || Math.hypot(x - all[i - 1][0], z - all[i - 1][1]) > .01), along = lengths(rough);
+    const sill = ({ points }) => rough.reduce((best, p, i) => { const far = (q) => Math.hypot(q[0] - points[2][0], q[1] - points[2][1]); return far(p) < far(rough[best]) ? i : best; }, 0), start = from ? sill(from) : 0, end = sill(to);
+    const points = rough.map((p, i) => {
+      const reach = Math.min(.9, from ? Math.max(0, along[i] - along[start]) * .8 : .9, Math.max(0, along[end] - along[i]) * .8), around = rough.filter((_, k) => Math.abs(along[k] - along[i]) <= reach);
+      return [0, 1].map((axis) => around.reduce((sum, q) => sum + q[axis], 0) / around.length);
+    }), length = lengths(points);
+    return { points, along: length, long: length.at(-1), first: from ? length[start] : null, last: length[end], lane: from ? .08 : .23 };
+  };
+  return { doors, line, ends: Math.min(...doors.map(({ leave }) => leave), 8) };
+}
+// The second in which the first one of them goes in through the main door. The city opens four seconds earlier, see "lived".
+const FIRST = 24;
+// Who walks where: from (null is far down the path, -1 the last door), to, and whether it is a grown-up, who needs the higher door of a tower.
+const PLANS = [[-2, 0], [null, 0, true], [null, 1, true], [null, 0], [null, 1], [-1, 0], [null, 2], [null, 0, true], [null, 3]];
+function people({ doors, line }) {
+  if (!doors.length) return { folk: [], day: 1 };
+  const towers = doors.filter(({ tower }) => tower), folk = PLANS.map(([from, to, wish], i) => {
+    const grown = wish && towers.length > 0, list = grown ? towers : doors, goal = list[to % list.length], home = from === null || doors.length + from <= 0 ? null : doors[doors.length + from];
+    return { way: line(home, goal), home: home && home.id, goal: goal.id, grown, speed: grown ? .56 : .5, size: grown ? .95 : .74 + .06 * (i % 3) };
+  });
+  // One timetable for everybody. Two people never meet in a doorway, nobody walks through somebody else, and there are no crowds.
+  const day = Math.max(...folk.map(({ way, speed }) => (2 * way.long + 4) / speed)), parts = 440, placed = [];
+  for (const one of folk) {
+    const { way, home, goal, speed } = one; one.stay = home === null ? 3.4 : day * speed / 2 - way.long;
+    const back = (s) => 2 * way.long + one.stay - s, meets = [[goal, way.last], [goal, back(way.last)], ...(home === null ? [["up", way.long / 2], ["down", back(way.long / 2)]] : [[home, way.first], [home, back(way.first)]])].map(([place, s]) => [place, s / speed / day * parts]);
+    const steps = Array.from({ length: parts }, (_, k) => { const spot = whereabouts(one, day * k / parts); return spot && !spot.inside ? spot : null; });
+    const apart = (start) => Math.min(parts, ...placed.flatMap((other) => other.meets.flatMap(([place, at]) => meets.filter(([mine]) => mine === place).map(([, t]) => { const gap = Math.abs(t - start - at + other.start) % parts; return Math.min(gap, parts - gap); }))));
+    const touches = (start) => placed.some((other) => steps.some((_, k) => { const a = steps[(k + start) % parts], b = other.steps[(k + other.start) % parts]; return a && b && (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < .073; }));
+    const starts = Array.from({ length: 110 }, (_, k) => [k * 4, apart(k * 4)]).sort((a, b) => b[1] - a[1]), [start] = starts.find(([k]) => !touches(k)) || starts[0];
+    one.start = day * start / parts + folk[0].way.last / folk[0].speed - FIRST; placed.push({ meets, steps, start });
+  }
+  return { folk, day };
+}
+// Where somebody is: on the way there, inside for a while, on the way back, and at home for a while. Behind a door the distance to it is below 0.
+function whereabouts({ way: { points, along, long, first, last, lane }, home, stay, speed }, clock) {
+  let at = clock * speed, ahead = 1; if (at > long + stay) { at = 2 * long + stay - at; ahead = -1; } if (at > long || at < 0) return null;
+  const spot = (s) => { let i = 0, k = along.length - 1; while (k - i > 1) { const half = (i + k) >> 1; if (along[half] < s) i = half; else k = half; } return mix(points[i], points[k], Math.min(1, Math.max(0, (s - along[i]) / (along[k] - along[i] || 1)))); };
+  const toGoal = last - at, toHome = home === null ? 99 : at - first, near = Math.min(toGoal, toHome), [x, z] = spot(at), [bx, bz] = spot(at - .3), [cx, cz] = spot(at + .3);
+  const angle = Math.atan2(cz - bz, cx - bx) + (ahead > 0 ? 0 : Math.PI), beside = lane * smooth(.3, 3, near); // everybody keeps to the right
+  return { at, ahead, toGoal, toHome, near, angle, inside: near < -.15 - ROOM, ground: footing(x, z), x: x - Math.sin(angle) * beside, z: z + Math.cos(angle) * beside };
+}
+
 // What the surfaces are made of. The numbers are used again in the drawing program below.
-const MADE = { wall: 0, roof: 1, leaf: 2, trunk: 3, hill: 4, zinc: 5, edge: 6, stone: 7, lamp: 8, paint: 9 };
+const MADE = { wall: 0, roof: 1, leaf: 2, trunk: 3, hill: 4, zinc: 5, edge: 6, stone: 7, lamp: 8, paint: 9, path: 30, inside: 31 };
 const FIXED = 15; // things with this number stand from the start, all others rise out of the hill
 function builder(list) {
   const face = (points, made, id = FIXED, inside) => {
@@ -107,13 +173,19 @@ function builder(list) {
   return { face, block, ring, band };
 }
 
-function shapes(buildings, bare = 99) {
+function shapes(buildings, bare = 99, { doors, line } = ways(buildings)) {
   const solid = [], windows = [], { face, block, ring, band } = builder(solid);
   buildings.forEach((b, id) => {
     const h = b.width / 2, x0 = b.x - h, x1 = b.x + h, z0 = b.z - h, z1 = b.z + h, low = b.base - 1.2;
     // The corner nearest to the visitor is the highest, as in the logo.
     const top = b.base + b.height, near = top, sides = top - b.slope, far = top - 2 * b.slope, W = MADE.wall;
-    face([[x1, low, z1], [x1, low, z0], [x1, sides, z0], [x1, near, z1]], W, id);
+    // The sunny wall has an opening for the front door, and behind it is a room, so that people really walk in.
+    const door = doorOf(b), wide = HALF_DOOR, [za, zb] = [b.z - wide, b.z + wide], deep = x1 - ROOM, up = (z) => mix(sides, near, (z - z0) / b.width);
+    for (const [from, to] of [[z1, zb], [zb, za], [za, z0]]) face([[x1, door.high, from], [x1, door.high, to], [x1, up(to), to], [x1, up(from), from]], W, id);
+    for (const [from, to] of [[z1, zb], [za, z0]]) face([[x1, low, from], [x1, low, to], [x1, door.high, to], [x1, door.high, from]], W, id);
+    for (const z of [za, zb]) face([[deep, door.low, z], [x1, door.low, z], [x1, door.high, z], [deep, door.high, z]], MADE.inside, id, [x1, 0, z * 2 - b.z]);
+    for (const y of [door.low, door.high]) face([[deep, y, za], [x1, y, za], [x1, y, zb], [deep, y, zb]], MADE.inside, id, [b.x, y * 2 - door.low - .3, b.z]);
+    face([[deep, door.low, za], [deep, door.low, zb], [deep, door.high, zb], [deep, door.high, za]], MADE.inside, id);
     face([[x0, low, z1], [x1, low, z1], [x1, near, z1], [x0, sides, z1]], W, id);
     face([[x0, low, z0], [x0, low, z1], [x0, sides, z1], [x0, far, z0]], W, id);
     face([[x1, low, z0], [x0, low, z0], [x0, far, z0], [x1, sides, z0]], W, id);
@@ -125,11 +197,10 @@ function shapes(buildings, bare = 99) {
       face([[x1, y, z1], [x1, y, z0], [x1, y + r * .9, m]], W, id);
       face([[x0, y, z0], [x0, y, z1], [x0, y + r * .9, m]], W, id);
     }
-    // A front door on the sunny side, in the colour of one of the programmes, with a step in front of it.
-    const wide = b.house ? .15 : .19, tall = b.hall * (b.house ? .86 : .84), out = x1 + .02;
-    block(x1 + .1, b.z, 0, .12, wide * 1.5, low, b.base + .05, MADE.stone, id);
-    face([[out, b.base, b.z + wide * 1.28], [out, b.base, b.z - wide * 1.28], [out, b.base + tall * 1.1, b.z - wide * 1.28], [out, b.base + tall * 1.1, b.z + wide * 1.28]], MADE.stone, id);
-    face([[out + .015, b.base + .05, b.z + wide], [out + .015, b.base + .05, b.z - wide], [out + .015, b.base + tall, b.z - wide], [out + .015, b.base + tall, b.z + wide]], MADE.paint + id % DOORS.length, id);
+    // A step and a frame. The door itself swings, so it is drawn with the people.
+    block(x1 + .115, b.z, 0, .115, wide * 1.45, low, door.low, MADE.stone, id);
+    for (const side of [-1, 1]) block(x1 + .03, b.z + side * (wide + .035), 0, .03, .035, door.low, door.high, MADE.stone, id);
+    block(x1 + .035, b.z, 0, .035, wide + .085, door.high, door.high + .07, MADE.stone, id);
     for (let n = 0; n < b.lights; n++) {
       const right = n % 2 === 0, k = n >> 1, column = k % b.columns, floor = (k / b.columns) | 0;
       const along = (column - (b.columns - 1) / 2) * b.cell, y = b.base + b.hall + b.storey * (floor + .62);
@@ -184,25 +255,37 @@ function shapes(buildings, bare = 99) {
     const at = (s, j) => { const a = spoke(s), r = mix(inner(a), outer(a), j / parts[k]), x = Math.cos(a) * r, z = Math.sin(a) * r, y = round(x, z); return [x, y - drop, z, x / HILL, (y + HILL) / HILL, z / HILL, MADE.hill, FIXED]; };
     for (let j = 0; j < parts[k]; j++) for (let s = 0; s < SPOKES; s++) { const a = at(s, j), b = at(s, j + 1), c = at(s + 1, j + 1), d = at(s + 1, j); solid.push(...a, ...c, ...b, ...a, ...d, ...c); }
   });
+  for (const door of doors) { // a trodden way from the path to every door. It starts on the path, which ends where the last one leaves
+    const { points, along, last } = line(null, door), begin = points.findIndex(([x, z]) => seenFrom(x, z)[1] < door.leave + 1.3), wide = (i) => mix(.36, door.id ? .19 : .27, smooth(.8, Math.min(3, last - along[begin]), along[i] - along[begin]));
+    const edge = (i, side) => { const [ax, az] = points[i - 1], [bx, bz] = points[i + 1], far = Math.hypot(bx - ax, bz - az) / wide(i) / side, x = points[i][0] - (bz - az) / far, z = points[i][1] + (bx - ax) / far; return [x, footing(x, z) + .014, z]; };
+    for (let i = begin; along[i + 1] < last; i++) face([edge(i, -1), edge(i, 1), edge(i + 1, 1), edge(i + 1, -1)], MADE.path, FIXED, [0, -99, 0]);
+  }
   return { solid: new Float32Array(solid), casters, windows: new Float32Array(windows), lamps };
 }
 
-// ---------- Life on the hill: children on their way to the city, and one with a kite ----------
-const WALKERS = 8, FLYER = [6.6, 4.3];
-function life(now, kite) {
+// ---------- Life on the hill: people who go in and out through the front doors, and a child with a kite ----------
+const FLYER = [6.6, 4.3];
+function life(now, kite, { folk, day }, buildings) {
   const list = [], { face, block, ring, band } = builder(list), P = MADE.paint, [SHIRT, WHITE, BLUE, PLUM, SKIN, GOLD, RED] = [5, 6, 7, 8, 9, 10, 11].map((i) => P + i);
   const person = (x, y, z, angle, size, step, shirt, skirt, lifted) => {
     const c = Math.cos(angle), s = Math.sin(angle), at = (ahead, aside) => [x + (c * ahead - s * aside) * size, z + (s * ahead + c * aside) * size], up = (v) => y + v * size;
-    for (const side of [-1, 1]) { const swing = Math.sin(step) * side * .09, [lx, lz] = at(swing, side * .05); const [hx, hz] = at(0, side * .05); block(lx, lz, angle, .026 * size, .026 * size, up(0), up(.2), SKIN, FIXED, 1.1, [hx - lx, hz - lz]); }
+    for (const side of [-1, 1]) { const swing = Math.sin(step) * side * .11, [lx, lz] = at(swing, side * .05); const [hx, hz] = at(0, side * .05); block(lx, lz, angle, .026 * size, .026 * size, up(0), up(.2), SKIN, FIXED, 1.1, [hx - lx, hz - lz]); }
     block(x, z, angle, .07 * size, .1 * size, up(.16), up(.32), skirt, FIXED, .72); block(x, z, angle, .055 * size, .078 * size, up(.3), up(.5), shirt, FIXED, .9);
     if (shirt === WHITE) { const [px, pz] = at(-.085, 0); block(px, pz, angle, .038 * size, .06 * size, up(.33), up(.49), RED, FIXED, .86); }
     const [hx, hz] = at(.012, 0), head = [[.49, .036], [.545, .068], [.61, .06], [.65, .02]].map(([h, r]) => ring(hx, up(h), hz, r * size, 6)); for (let i = 0; i < 3; i++) band(head[i], head[i + 1], i > 1 ? SHIRT : SKIN);
     if (lifted) { const [ax, az] = at(.03, .1), [bx, bz] = at(.13, .1); block(ax, az, angle, .02 * size, .02 * size, up(.44), up(.7), SKIN, FIXED, .9, [bx - ax, bz - az]); return [bx, up(.72), bz]; }
   };
-  for (let i = 0; i < WALKERS; i++) {
-    const trip = ((now * .00003 * (1 + .12 * (i % 3)) + i / WALKERS + .04) % 1 + 1) % 1, near = 19 - trip * 17.3, right = pathAt(near) + (i % 2 ? .26 : -.24), [x, z] = world(right, near), [ax, az] = world(pathAt(near - .3) + (i % 2 ? .26 : -.24), near - .3);
-    const size = (i % 3 ? .82 : 1.12) * smooth(0, .04, trip) * smooth(1, .975, trip); if (size > .05) person(x, pathHeight(near) + Math.abs(Math.sin(now * .0052 + i)) * .018, z, Math.atan2(az - z, ax - x), size, now * .0052 + i, i % 3 ? WHITE : SHIRT, i % 3 === 2 ? PLUM : BLUE, false);
-  }
+  const open = new Float32Array(16); // how far each door is open
+  folk.forEach((one, i) => {
+    const { home, goal, grown, size, start } = one, spot = whereabouts(one, (now / 1000 + start) % day); if (!spot) return;
+    for (const [door, far] of [[goal, spot.toGoal], [home, spot.toHome]]) if (door !== null) open[door] = Math.max(open[door], smooth(1.5, .8, Math.abs(far)));
+    const { x, z, at, ahead, near, angle, ground } = spot, step = at / size * 14.3 * ahead + i, floor = near < 1 ? doorOf(buildings[spot.toGoal === near ? goal : home]).low : 0; // the feet keep pace with the ground
+    if (!spot.inside) person(x, mix(ground, floor, smooth(.42, .26, near)) + Math.abs(Math.sin(step)) * .018, z, angle, size, step, grown ? SHIRT : WHITE, i % 3 === 2 ? PLUM : BLUE, false);
+  });
+  buildings.forEach((b, id) => { // the door turns on the side away from the visitor, so that nobody is hidden behind it
+    const { x, z, low, high } = doorOf(b), turn = open[id] * 1.8, [dx, dz] = [Math.sin(turn), Math.cos(turn)], on = (k, out) => [x + .035 + dx * k + dz * out, z - HALF_DOOR + dz * k - dx * out], angle = Math.atan2(dz, dx);
+    block(...on(HALF_DOOR, 0), angle, HALF_DOOR, .016, low, high, P + id % DOORS.length, id); block(...on(HALF_DOOR * 1.72, .03), angle, .02, .02, low + .28, low + .325, GOLD, id);
+  });
   const [fx, fz] = world(...FLYER), hand = person(fx, groundAt(fx, fz), fz, .785 + Math.PI, .95, 0, WHITE, BLUE, true);
   const casters = list.length / 8; // the kite itself throws no shadow
   if (kite) { // it turns with the wind, and the tail follows
@@ -212,7 +295,7 @@ function life(now, kite) {
     let last = foot; for (let i = 1; i < 12; i++) { const wave = Math.sin(now * .0036 - i * .62) * .035 * i, next = on(-.03 * i + wave, -.72 - i * .17), w = .03 * size; face([[last[0], last[1] + w, last[2]], [next[0], next[1] + w, next[2]], [next[0], next[1] - w, next[2]], [last[0], last[1] - w, last[2]]], i % 3 ? RED : GOLD, FIXED, front); last = next; }
     last = hand; for (let i = 1; i <= 14; i++) { const t = i / 14, sag = Math.sin(t * Math.PI) * -.55, next = [mix(hand[0], middle[0], t), mix(hand[1], middle[1], t) + sag, mix(hand[2], middle[2], t)], w = .011; face([[last[0] - rx * w, last[1], last[2] - rz * w], [last[0] + rx * w, last[1], last[2] + rz * w], [next[0] + rx * w, next[1], next[2] + rz * w], [next[0] - rx * w, next[1], next[2] - rz * w]], MADE.trunk, FIXED, front); last = next; }
   }
-  return { list: new Float32Array(list), casters };
+  return { list: new Float32Array(list), casters, open };
 }
 
 // ---------- Drawing ----------
@@ -224,7 +307,7 @@ void main() { vec3 q = raised(p, id); vN = n; vMade = made; vLight = uLight * ve
 const SOLID_F = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vN; in vec4 vLight; in float vMade, vUp; in vec2 vAt; out vec4 color;
-uniform vec3 uSun, uLit, uShade, uRoof, uGround, uShadow, uLeaf, uLeafShade, uLow, uZinc, uZincShade, uPaint[${PAINTS.length}]; uniform vec2 uLamp[${LAMPS.length}]; uniform float uNight; uniform sampler2DShadow uMap;
+uniform vec3 uSun, uLit, uShade, uRoof, uGround, uShadow, uLeaf, uLeafShade, uLow, uZinc, uZincShade, uPaint[${PAINTS.length}]; uniform vec2 uLamp[${LAMPS.length}]; uniform float uNight, uPath; uniform sampler2DShadow uMap;
 const vec3 LAMP = vec3(1., .78, .42);
 float sunlight() { vec3 q = vLight.xyz * .5 + .5; vec2 edge = abs(vLight.xy); float s = 0.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) s += texture(uMap, vec3(q.xy + vec2(x, y) / 1150., q.z - .0016)); return mix(s / 9., 1., smoothstep(.86, .98, max(edge.x, edge.y))); }
 void main() {
@@ -238,18 +321,20 @@ void main() {
   else if (made == ${MADE.edge}) c = mix(uShadow * .86, mix(uShadow, uGround, .45), sun);
   else if (made == ${MADE.stone}) c = mix(mix(uShadow, uRoof, .42), mix(uGround, uRoof, .86), .2 + .8 * sun);
   else if (made == ${MADE.lamp}) c = mix(uRoof, vec3(1., .93, .7), uNight);
+  else if (made == ${MADE.path}) { float light = .22 + .78 * open; c = mix(mix(uShadow, uRoof, .5), mix(uGround, uRoof, .8), light) + LAMP * pool * uNight * .36; }
+  else if (made == ${MADE.inside}) c = mix(uShade * mix(.3, .8, sun), vec3(1., .74, .38) * mix(1., .72, smoothstep(0., .7, vUp)), uNight) * (.85 + .15 * vN.y);
   else if (made >= ${MADE.paint}) c = uPaint[made - ${MADE.paint}] * mix(vec3(1.), vec3(.5, .44, .62), uNight) * mix(.62, 1.04, sun);
   else { // the ground, with rows of crops on the terraces and a path to the tallest tower
     float far = length(vAt), right = (vAt.x - vAt.y) * .7071, near = (vAt.x + vAt.y) * .7071, angle = atan(vAt.y, vAt.x), light = .22 + .78 * open;
     c = mix(uShadow, uGround, light) * mix(1.03, .97, smoothstep(0., 10., far));
     float field = smoothstep(8.4, 9., far) * smoothstep(-.12, .12, sin(angle * 5. + floor(far / 6.4) * 1.9)), rows = smoothstep(.3, .42, abs(fract(far * 1.35 + angle * .35) - .5)), sharp = 1. - smoothstep(.25, .9, fwidth(far * 1.35));
     c = mix(c, mix(uLeafShade, uLeaf, light), field * mix(.35, rows, sharp) * .62);
-    float side = abs(right - 2.6 * sin((near - 1.2) * .26) * smoothstep(1.2, 9., near)) - (.4 + near * .012), edge = max(fwidth(side), .001), walk = smoothstep(edge, -edge, side) * smoothstep(.7, 1.3, near);
+    float side = abs(right - 2.6 * sin((near - 1.2) * .26) * smoothstep(1.2, 9., near)) - (.4 + near * .012) * smoothstep(uPath - .2, uPath + 1.2, near), edge = max(fwidth(side), .001), walk = smoothstep(edge, -edge, side) * smoothstep(uPath - .1, uPath + .1, near);
     c = mix(c, mix(mix(uShadow, uRoof, .5), mix(uGround, uRoof, .8), light), walk);
     c = mix(c, uLow, smoothstep(15., 44., far) * .55);
     c += LAMP * pool * uNight * (.2 + .16 * walk);
   }
-  if (made != ${MADE.hill} && made != ${MADE.lamp}) c += c * LAMP * pool * uNight * 1.1 * smoothstep(3., .2, vUp > 8.9 ? .2 : vUp);
+  if (made != ${MADE.hill} && made != ${MADE.lamp} && made < ${MADE.path}) c += c * LAMP * pool * uNight * 1.1 * smoothstep(3., .2, vUp > 8.9 ? .2 : vUp);
   color = vec4(c, 1.);
 }`;
 const WINDOW_V = `#version 300 es
@@ -297,13 +382,16 @@ async function mount(host, options = {}) {
   // Without a graphics chip every picture would stop the whole page for a moment. The still picture is better there.
   const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  // The device prepares the four programs in the background, and the page goes on meanwhile.
+  // The device prepares the four programs in the background. Meanwhile the city is planned, with pauses in which the page can go on.
   const programs = [[SOLID_V, SOLID_F], [WINDOW_V, WINDOW_F], [SKY_V, SKY_F], [SOLID_V, "#version 300 es\nprecision mediump float; void main() {}"]].map((sources) => {
     const p = gl.createProgram(); sources.forEach((source, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(p, s); });
     gl.linkProgram(p); return p;
   });
+  const pause = (ms) => new Promise((next) => { setTimeout(next, ms); });
+  const city = plan((options.numbers && options.numbers.length ? options.numbers : [700, 300, 200, 50, 7, 5]).map((n) => Number(n) || 0)), { buildings } = city;
+  const streets = ways(buildings); await pause(); const town = people(streets); await pause(); const made = shapes(buildings, options.bare, streets), highest = Math.max(4, ...buildings.map((b) => b.height)) + .7;
   const background = gl.getExtension("KHR_parallel_shader_compile"), busy = () => !gl.isContextLost() && programs.some((p) => !gl.getProgramParameter(p, background.COMPLETION_STATUS_KHR));
-  if (background) while (busy()) await new Promise((next) => { setTimeout(next, 8); });
+  if (background) while (busy()) await pause(8);
   for (const p of programs) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn("The 3D city could not start.", gl.getProgramInfoLog(p)); return null; }
   const [solid, glass, sky, shade] = programs.map((p) => {
     const at = {}, count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
@@ -311,8 +399,6 @@ async function mount(host, options = {}) {
     return { p, at };
   });
 
-  const city = plan((options.numbers && options.numbers.length ? options.numbers : [700, 300, 200, 50, 7, 5]).map((n) => Number(n) || 0));
-  const { buildings } = city, made = shapes(buildings, options.bare), highest = Math.max(4, ...buildings.map((b) => b.height)) + .7;
   const layout = (data, stride, parts, instanced) => {
     const vao = gl.createVertexArray(), buffer = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); if (data) gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     let offset = 0; parts.forEach((size, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride * 4, offset * 4); if (instanced) gl.vertexAttribDivisor(i, 1); offset += size; });
@@ -335,7 +421,7 @@ async function mount(host, options = {}) {
   // a little coarser first. If that does not help, life pauses, and the city only moves when the visitor turns it.
   // It also rests when nobody has touched the page for a while, to save the battery.
   const ended = new AbortController(), listen = (target, kind, action) => target.addEventListener(kind, action, { passive: true, signal: ended.signal }); // all of them stop together
-  let lived = 20, drawn = 0, late = 0, sharper = 1, tired = still || options.life === false, touched = performance.now();
+  let lived = FIRST - (still ? .5 : 4), drawn = 0, late = 0, sharper = 1, tired = still || options.life === false, touched = performance.now();
   const REST = 45000; for (const sign of ["pointermove", "pointerdown", "scroll", "keydown"]) listen(window, sign, () => { const resting = performance.now() - touched > REST; touched = performance.now(); if (resting) { drawn = 0; wake(); } });
   listen(document, "visibilitychange", () => { drawn = 0; }); // the time in another tab does not count
   function pace(gap) {
@@ -355,7 +441,7 @@ async function mount(host, options = {}) {
   function comeFrom(note) {
     const box = host.getBoundingClientRect();
     if (note.unit) { start = { ...note, x: note.x - box.left, y: note.y - box.top }; turn = turnTo = 0; settled = 0; change(0, 1, 1700, function settle_(v) { settled = v; }); }
-    time = note.time; lights = note.lights; goTo(note.time, options.time || 0, 1700); change(note.lights, options.lights || 0, 1700, setLights);
+    time = note.time; lights = note.lights; lived = note.lived || lived; goTo(note.time, options.time || 0, 1700); change(note.lights, options.lights || 0, 1700, setLights);
   }
   function frame(w, h) {
     const own = ownFrame(w, h); if (settled >= 1) return own;
@@ -385,7 +471,7 @@ async function mount(host, options = {}) {
     const clock = time % DAWN, playing = 1 - smooth(.58, .78, clock) + smooth(1.12, 1.28, clock), sway = lived, wind = [4.7 + Math.sin(sway * .5) * .8 + Math.sin(sway * .23) * .5, 8 + Math.sin(sway * .8) * .35 + Math.cos(sway * .37) * .3];
     if (pointer) { wind[0] = mix(wind[0], Math.min(8.5, Math.max(2.8, pointer[0])), .45); wind[1] = mix(wind[1], Math.min(9.6, Math.max(4, pointer[1])), .45); }
     kiteAt = kiteAt ? mix(kiteAt, wind, .06) : wind; const hold = [FLYER[0] - .1, 1], [kx, kz] = world(mix(hold[0], kiteAt[0], playing), mix(FLYER[1] + .1, 2, playing));
-    const beings = life(lived * 1000, options.kite === false || playing < .04 ? null : { at: [kx, mix(hold[1] - .6, kiteAt[1], playing), kz], tilt: -.35 + Math.sin(sway * .9) * .16 + (wind[0] - kiteAt[0]) * -.12, size: .3 + .55 * playing });
+    const beings = life(lived * 1000, options.kite === false || playing < .04 ? null : { at: [kx, mix(hold[1] - .6, kiteAt[1], playing), kz], tilt: -.35 + Math.sin(sway * .9) * .16 + (wind[0] - kiteAt[0]) * -.12, size: .3 + .55 * playing }, town, buildings);
     gl.bindBuffer(gl.ARRAY_BUFFER, living.buffer); gl.bufferData(gl.ARRAY_BUFFER, beings.list, gl.DYNAMIC_DRAW);
 
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
@@ -395,7 +481,7 @@ async function mount(host, options = {}) {
     place(shade); gl.uniformMatrix4fv(shade.at.uView, false, sunView); things(made.casters, beings.casters);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
-    place(solid); gl.uniformMatrix4fv(solid.at.uView, false, view); gl.uniformMatrix4fv(solid.at.uLight, false, sunView); gl.uniform3fv(solid.at.uSun, sun); gl.uniform1f(solid.at.uNight, night); gl.uniform1i(solid.at.uMap, 0);
+    place(solid); gl.uniformMatrix4fv(solid.at.uView, false, view); gl.uniformMatrix4fv(solid.at.uLight, false, sunView); gl.uniform3fv(solid.at.uSun, sun); gl.uniform1f(solid.at.uNight, night); gl.uniform1i(solid.at.uMap, 0); gl.uniform1f(solid.at.uPath, streets.ends);
     gl.uniform3fv(solid.at.uPaint, PALETTE); gl.uniform2fv(solid.at.uLamp, made.lamps.flat());
     for (const [name, value] of [["uLit", hour.lit], ["uShade", hour.shade], ["uRoof", hour.roof], ["uGround", hour.ground], ["uShadow", hour.shadow], ["uLeaf", hour.leaf], ["uLeafShade", hour.leafShade], ["uLow", hour.low], ["uZinc", hour.zinc], ["uZincShade", hour.zincShade]]) gl.uniform3fv(solid.at[name], value);
     things(made.solid.length / 8, beings.list.length / 8);
@@ -485,7 +571,7 @@ async function mount(host, options = {}) {
     get focused() { return focus; },
     comeFrom,
     state() {
-      const box = host.getBoundingClientRect(), now = frame(box.width, box.height), [top, middle, low] = air.map(css), note = { time: time % DAWN, lights, ground, sky: `linear-gradient(${top},${middle} 45%,${low} 78%)` };
+      const box = host.getBoundingClientRect(), now = frame(box.width, box.height), [top, middle, low] = air.map(css), note = { time: time % DAWN, lights, lived, ground, sky: `linear-gradient(${top},${middle} 45%,${low} 78%)` };
       return box.bottom < 60 ? note : { ...note, x: box.left + (1 + now.x) / 2 * box.width, y: box.top + (1 - now.y) / 2 * box.height, unit: now.unit, turn: now.turn + turn, rise: now.rise + lean, aim: now.aim };
     },
   };
