@@ -29,6 +29,15 @@ To allow comments on posts, enable GitHub Discussions, get the values from giscu
 
 The display name is separate from the original uploaded filename and Storage object path. Physical Storage renaming is intentionally disabled to preserve URLs and attachment references. See [MEDIA_MANAGEMENT.md](MEDIA_MANAGEMENT.md).
 
+## Look of the public pages
+
+- site.css holds the colours, lettering and layout of the public pages. style.css belongs to the admin pages only.
+- template.js adds depth and movement: the doors, the evening, the wall of windows. city.js draws the 3D city. Without them, every text, photo and link is still there.
+- In the evening city each impact figure from Admin → Settings has its own building, with one light for each person, community or scholarship. The number in the figure counts, so "700+" gives 700 lights. The eight largest figures get a building.
+- The photo behind each programme's door comes from the gallery category named in BEHIND in site.js.
+- The time of day at the top of each page is set in TIMES in template.js: 0 is sunrise and 1 is night.
+- fonts/ holds the lettering, Ojuju and Figtree, under the SIL Open Font License.
+
 ## Security and operations
 
 - Never put a Supabase service-role key, database password or Turnstile secret in frontend files.
