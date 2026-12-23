@@ -96,13 +96,33 @@ test("the activity log shows how the donation account and contact details change
   assert.match((await latest()).summary, /donation account number changed from "9999999999" to ""/);
 });
 
-test("the newest migration refuses to run where it could not see who uses two-step sign-in", { skip }, async () => {
+test("migration 010 refuses to run where it could not see who uses two-step sign-in", { skip }, async () => {
   await db.exec("create role limited; grant usage on schema auth to limited; grant select on auth.mfa_factors to limited; set role limited;");
   await assert.rejects(apply("010_two_step_sign_in_and_settings_audit.sql"), /two-step sign-in would not be enforced/);
   await db.exec("rollback; reset role;");
 });
 
-test("the newest migration can be run twice without harm", { skip }, async () => {
+test("migration 010 can be run twice without harm", { skip }, async () => {
   await apply("010_two_step_sign_in_and_settings_audit.sql");
   assert.equal(await count("authenticated", ADMIN, "aal1", "donations"), 1);
+});
+
+test("visitors see the gallery, but only administrators see the original file names", { skip }, async () => {
+  await db.exec(`insert into public.media_assets(filename, display_name, storage_path, public_url, category, media_type, mime_type, is_published) values
+    ('Full Name age 9.jpg', 'Full Name age 9.jpg', 'a', 'https://x/a', 'Education', 'image', 'image/jpeg', true),
+    ('Other Name.jpg', 'Sports day', 'b', 'https://x/b', 'Education', 'image', 'image/jpeg', true),
+    ('Private Name.jpg', 'Private Name.jpg', 'c', 'https://x/c', 'Youth empowerment', 'image', 'image/jpeg', false);`);
+  const notes = async () => (await db.query("select summary from public.admin_activity_logs where summary like 'Database update 011%'")).rows.map((row) => row.summary);
+  for (const run of ["first run", "second run"]) {
+    await apply("011_hide_original_file_names.sql");
+    // Exactly what the website asks for.
+    const columns = (await readFile(new URL("../site.js", import.meta.url), "utf8")).match(/from\('media_assets'\)\.select\('([^']+)'\)/)[1];
+    const gallery = (await as("anon", null, null, `select ${columns} from public.media_assets where is_published = true order by created_at desc`)).rows;
+    assert.deepEqual(gallery.map((row) => row.display_name).sort(), ["Education", "Sports day"], run);
+    for (const hidden of ["filename", "storage_path", "id", "*"]) await refused(as("anon", null, null, `select ${hidden} from public.media_assets`));
+    await refused(as("anon", null, null, "select public_url from public.media_assets where filename like 'Full%'"));
+    const all = (await as("authenticated", ADMIN, "aal1", "select filename, display_name from public.media_assets order by storage_path")).rows;
+    assert.deepEqual(all.map((row) => row.filename + " > " + row.display_name), ["Full Name age 9.jpg > Education", "Other Name.jpg > Sports day", "Private Name.jpg > Youth empowerment"], run);
+    assert.deepEqual(await notes(), ["Database update 011: 2 display names that were copies of file names now show the category."], run);
+  }
 });

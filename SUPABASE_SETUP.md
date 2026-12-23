@@ -20,6 +20,7 @@ Use Supabase CLI in a trusted workstation or the Supabase SQL Editor, reviewing 
 8. supabase/migrations/008_atomic_media_reference_lock.sql
 9. supabase/migrations/009_internal_media_rpc_and_audit_hardening.sql
 10. supabase/migrations/010_two_step_sign_in_and_settings_audit.sql
+11. supabase/migrations/011_hide_original_file_names.sql (read the paragraph about it below before running it)
 
 Migration 004's administrator auth-event function uses corrected PostgreSQL dollar-quoting in this branch. Migration 005 is additive and:
 - Adds media display-name, alt-text and pending-deletion metadata where absent, and creates media search/pagination indexes.
@@ -38,6 +39,8 @@ Migration 009 removes browser-role EXECUTE grants from the privileged media RPCs
 Migration 006 makes is_hopealive_admin() a SECURITY INVOKER helper backed by an RLS policy that lets an authenticated user read only their own admin allow-list row. It adds explicit deny policies for internal rate-limit/cleanup tables, consolidates post SELECT policies by role, and indexes the audit/cleanup foreign keys.
 
 Migration 010 (run it in the SQL Editor; it stops without changing anything if it cannot do its job) makes the database enforce two-step sign-in for administrators who have switched it on, and records the old and new donation account and contact details in the activity log. It changes no data, can be run more than once, and works with both the previous and the current website code.
+
+Migration 011 stops visitors from reading the original file names of photos and videos, because a file name can contain a child's name. Display names that were only a copy of the file name change to the photo's category; names typed by an administrator stay, and administrators still see and can search the file names. **Wait until the website version from pull request 13 has been live for at least 10 minutes.** Older copies of the page ask for every column and would show no photos. Afterwards, open the Gallery in a private window and check that the photos are there. If they are not, run `grant select on public.media_assets to anon;` to go back. The migration can be run more than once and does not depend on migration 010.
 
 Do not re-run older migrations blindly. Confirm which versions have already been applied and inspect any SQL Editor-only changes before selecting the next migration. Take a backup before DDL changes.
 
@@ -58,6 +61,8 @@ The allow-list has RLS enabled. An authenticated user can read only their own me
 
 ## Deploy Edge Functions
 
+**On a live website, set up the contact form's keys first**, in the order given in the next section. This version of contact-submit refuses every message until TURNSTILE_SECRET_KEY and RATE_LIMIT_SALT are set, so deploying it too early switches off a form that worked with an older version. Merging on GitHub does not deploy functions or run migrations.
+
 After migrations 001–010 are applied in the target environment:
 
 ~~~sh
@@ -72,7 +77,15 @@ The functions use the standard Supabase Edge Function environment variables for 
 
 ## Contact form secrets and controls
 
-Set a strong random RATE_LIMIT_SALT and a Cloudflare Turnstile secret in Supabase Edge Function secrets:
+Keep this order, so that the form works at every step:
+
+1. In Cloudflare Turnstile, add a widget for offlinevibes-star.github.io. It gives a public site key and a secret key.
+2. Enter the site key under Admin → Settings → “Contact form ‘are you human’ key” and save. The check now appears on the contact page.
+3. Set the secrets below.
+4. Deploy contact-submit.
+5. Send a message through the contact page and look for it under Admin → Messages.
+
+Set a strong random RATE_LIMIT_SALT and the Turnstile secret key in Supabase Edge Function secrets:
 
 ~~~sh
 supabase secrets set RATE_LIMIT_SALT=YOUR_RANDOM_SECRET
@@ -80,7 +93,7 @@ supabase secrets set TURNSTILE_SECRET_KEY=YOUR_TURNSTILE_SECRET
 supabase secrets set TURNSTILE_ALLOWED_HOSTNAMES=offlinevibes-star.github.io
 ~~~
 
-Enter the public Turnstile site key under Admin → Settings → “Contact form ‘are you human’ key”; visitors cannot send messages without it. The secret key must remain a function secret. Production fails closed when the Turnstile secret is absent. Only an isolated local test may set APP_ENV=development to bypass Turnstile.
+Visitors cannot send messages while the site key or the secret key is missing. The secret key must remain a function secret. Production fails closed when the Turnstile secret is absent. Only an isolated local test may set APP_ENV=development to bypass Turnstile.
 
 The contact function verifies Turnstile first. Only verified messages count towards the 15-minute limits: 300 overall, 5 per normalized email and, optionally, 5 per IP. This ordering means junk requests can use up neither the shared limit nor a victim's email quota. Identifiers are salted SHA-256 hashes; raw sender emails and IP addresses are not stored in the rate-limit table. Limiter database failures fail closed.
 
