@@ -26,6 +26,10 @@ In **Admin → Media library**, each image and video exposes:
 
 A display-name edit does not rename the physical Storage object. This is deliberate: a Storage move and database update are not one atomic transaction, and physical renaming could break links held in posts, settings or external pages. Changing a display name therefore preserves image URLs, video playback, references and file extensions.
 
+## Photos of trustees and the homepage photo
+
+These are uploaded in Admin → Settings with the button “Upload a photo” and appear on the website after “Save changes”. They are cleaned like every other photo and lie in the folders trustees/ and homepage/ of the public bucket. They are not part of the Gallery. When a photo is replaced or removed and the change is saved, the old file is deleted from Storage.
+
 ## Large-library browsing
 
 The media library requests 24 metadata records per page, with server-side search by display name, image/video filters, public/private visibility filters and sorting by upload date or name. Private-media signed preview URLs are generated only for private files on the current page, not for the entire library. Image previews are lazy-loaded and video previews do not preload their media data.

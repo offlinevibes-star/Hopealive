@@ -106,7 +106,7 @@ export class FakeSupabase {
 
   async storage({ method, headers, body }, [, first, ...rest]) {
     if (first === "sign") return { body: { signedURL: `/object/sign/${rest.join("/")}?token=t` } };
-    const name = [first, ...rest].map(decodeURIComponent).join("/");
+    const name = (first === "public" ? rest : [first, ...rest]).map(decodeURIComponent).join("/"); // anyone may read "object/public/…"
     if (method === "GET") {
       const file = this.files.get(name);
       return file ? { raw: file.bytes, headers: { "content-type": file.type } } : { status: 404, body: { message: "Object not found" } };

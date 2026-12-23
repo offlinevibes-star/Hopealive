@@ -188,6 +188,48 @@ test("bank details, social links and the contact form key can be saved on a new 
   assert.equal(settings.turnstileSiteKey, "0x4AAAAAAADnPIDROrmt1Wwj");
 }));
 
+test("a trustee's photo is uploaded in the settings, and a photo nobody uses any more is removed", { skip }, () => visit(async (site) => {
+  const { supabase, page, open, openAdmin, waitForStatus, status, answer } = site;
+  supabase.tables.site_settings[0].settings = { team: [{ n: "Ada Obi", r: "Chairman", p: "https://www.linkedin.com/in/ada-obi", b: "" }, { n: "Ben Eze", r: "Trustee", p: "", b: "" }] };
+  await openAdmin("settings");
+  await page.waitForSelector("#saves");
+  const box = page.locator('[data-photo="team.0.p"]'), note = box.locator(".sf-photo-note"), stored = () => inBucket(supabase, "hopealive-media").map(([name]) => name);
+  const said = (pattern) => page.waitForFunction((source) => new RegExp(source).test(document.querySelector('[data-photo="team.0.p"] .sf-photo-note').textContent), pattern.source);
+  const save = async () => { await page.click("#saves"); await waitForStatus(/^Settings saved|^Could not save/); assert.match(await status(), /^Settings saved success/); };
+  await said(/does not lead to a photo/); // a page on LinkedIn is not a photo
+  assert.match(await page.locator('[data-photo="team.1.p"] .sf-photo-note').textContent(), /Visitors see the initials/);
+
+  await box.locator("[type=file]").setInputFiles(await photoNamed("Full Name age 9.jpg"));
+  await said(/^Uploaded\. Press “Save changes”/);
+  assert.equal(stored().length, 1);
+  assert.match(stored()[0], /^hopealive-media\/trustees\/[\w-]+\.jpg$/, "the file name does not become part of the public address");
+  assert.ok(!inBucket(supabase, "hopealive-media")[0][1].bytes.includes("Exif"), "hidden details such as the location are gone");
+  await box.locator("img").waitFor({ state: "visible" });
+  await save();
+  const [first] = stored();
+  assert.ok(supabase.tables.site_settings[0].settings.team[0].p.endsWith("/object/public/" + first));
+
+  await box.locator("[type=file]").setInputFiles(await photoNamed("second.jpg"));
+  await said(/^Uploaded/);
+  assert.equal(stored().length, 2, "the old photo stays until the new one is saved");
+  await save();
+  for (let i = 0; i < 40 && stored().includes(first); i++) await page.waitForTimeout(50);
+  assert.equal(stored().length, 1);
+  assert.notEqual(stored()[0], first);
+
+  await page.locator('[data-photo="team.1.p"] [type=file]').setInputFiles(await photoNamed("third.jpg"));
+  await page.waitForFunction(() => /^Uploaded/.test(document.querySelector('[data-photo="team.1.p"] .sf-photo-note').textContent));
+  answer(true);
+  await page.click("#resetsettings");
+  await waitForStatus(/^Unsaved changes discarded/);
+  for (let i = 0; i < 40 && stored().length > 1; i++) await page.waitForTimeout(50);
+  assert.equal(stored().length, 1, "a photo that was never saved is not left behind");
+
+  await open("team.html");
+  await page.waitForFunction(() => { const photo = document.querySelector("#crew .av img"); return photo && photo.naturalWidth > 0; });
+  assert.deepEqual(await page.locator("#crew .av").allTextContents(), ["", "BE"]);
+}));
+
 test("the Messages tab shows how many are new", { skip }, () => visit(async ({ supabase, page, openAdmin }) => {
   const message = { sender_name: "Ada", sender_email: "ada@example.org", message: "Hi", created_at: "2026-12-01T00:00:00Z" };
   supabase.tables.contact_messages.push({ ...message, id: "1", is_read: false }, { ...message, id: "2", is_read: true });
