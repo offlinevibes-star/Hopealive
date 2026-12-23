@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { openSite, skip } from "./helpers/browser.mjs";
 
 const visit = async (run) => { const site = await openSite(); try { await run(site); } finally { await site.close(); } };
-const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "post.html?p=a-post", "contact.html", "get-involved.html"];
+const PAGES = ["index.html", "about.html", "programmes.html", "team.html", "gallery.html", "blog.html", "post.html?p=a-post", "contact.html", "get-involved.html", "privacy.html"];
 // What visitors may read about a photo. Everything else, such as the original file name, is for administrators.
 const PUBLIC_COLUMNS = ["display_name", "caption", "alt_text", "category", "media_type", "public_url", "is_published", "created_at"];
 
