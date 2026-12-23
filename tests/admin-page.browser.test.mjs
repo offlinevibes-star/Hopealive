@@ -210,9 +210,7 @@ test("two-step sign-in: set it up, then a password alone is not enough", { skip 
   await page.click("#mfa-confirm button");
   await waitForStatus(/^Two-step sign-in is on/);
 
-  await Promise.all([page.waitForEvent("load"), page.click("#logout")]); // signing out reloads the page
-  await page.waitForSelector("#passwordstep:not(.hidden)");
-  const fresh = await page.context().browser().newContext(); // like another computer: nothing saved in the browser
+  const fresh = await page.context().browser().newContext(); // like another computer: nothing is saved in this browser
   await fresh.route((url) => url.hostname !== "127.0.0.1", async (route) => route.fulfill({ contentType: "text/javascript", body: route.request().url().includes("supabase-js") ? await readFile(new URL("../node_modules/@supabase/supabase-js/dist/umd/supabase.js", import.meta.url)) : "" }));
   const tab = await fresh.newPage();
   await tab.goto(new URL("/admin.html", page.url()).href);
@@ -231,6 +229,12 @@ test("two-step sign-in: set it up, then a password alone is not enough", { skip 
   await tab.waitForSelector("#workspace:not(.hidden)");
   await tab.waitForSelector("#messages h2");
   assert.ok(supabase.tables.admin_activity_logs.some((entry) => entry.p_action === "login"));
+
+  assert.equal(await tab.evaluate(() => localStorage.length), 1, "the session is kept in the browser while signed in");
+  await Promise.all([tab.waitForEvent("load"), tab.click("#logout")]); // signing out reloads the page
+  await tab.waitForSelector("#loginform");
+  assert.equal(await tab.evaluate(() => localStorage.length), 0, "signing out leaves nothing behind");
+  assert.equal(await tab.isVisible("#workspace"), false);
   await fresh.close();
 }));
 
