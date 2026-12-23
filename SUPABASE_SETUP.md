@@ -61,6 +61,8 @@ The allow-list has RLS enabled. An authenticated user can read only their own me
 
 ## Deploy Edge Functions
 
+**On a live website, set up the contact form's keys first**, in the order given in the next section. This version of contact-submit refuses every message until TURNSTILE_SECRET_KEY and RATE_LIMIT_SALT are set, so deploying it too early switches off a form that worked with an older version. Merging on GitHub does not deploy functions or run migrations.
+
 After migrations 001–010 are applied in the target environment:
 
 ~~~sh
@@ -75,7 +77,15 @@ The functions use the standard Supabase Edge Function environment variables for 
 
 ## Contact form secrets and controls
 
-Set a strong random RATE_LIMIT_SALT and a Cloudflare Turnstile secret in Supabase Edge Function secrets:
+Keep this order, so that the form works at every step:
+
+1. In Cloudflare Turnstile, add a widget for offlinevibes-star.github.io. It gives a public site key and a secret key.
+2. Enter the site key under Admin → Settings → “Contact form ‘are you human’ key” and save. The check now appears on the contact page.
+3. Set the secrets below.
+4. Deploy contact-submit.
+5. Send a message through the contact page and look for it under Admin → Messages.
+
+Set a strong random RATE_LIMIT_SALT and the Turnstile secret key in Supabase Edge Function secrets:
 
 ~~~sh
 supabase secrets set RATE_LIMIT_SALT=YOUR_RANDOM_SECRET
@@ -83,7 +93,7 @@ supabase secrets set TURNSTILE_SECRET_KEY=YOUR_TURNSTILE_SECRET
 supabase secrets set TURNSTILE_ALLOWED_HOSTNAMES=offlinevibes-star.github.io
 ~~~
 
-Enter the public Turnstile site key under Admin → Settings → “Contact form ‘are you human’ key”; visitors cannot send messages without it. The secret key must remain a function secret. Production fails closed when the Turnstile secret is absent. Only an isolated local test may set APP_ENV=development to bypass Turnstile.
+Visitors cannot send messages while the site key or the secret key is missing. The secret key must remain a function secret. Production fails closed when the Turnstile secret is absent. Only an isolated local test may set APP_ENV=development to bypass Turnstile.
 
 The contact function verifies Turnstile first. Only verified messages count towards the 15-minute limits: 300 overall, 5 per normalized email and, optionally, 5 per IP. This ordering means junk requests can use up neither the shared limit nor a victim's email quota. Identifiers are salted SHA-256 hashes; raw sender emails and IP addresses are not stored in the rate-limit table. Limiter database failures fail closed.
 
